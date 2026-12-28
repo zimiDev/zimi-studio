@@ -1,0 +1,2 @@
+# Optional local transcription; first model download requires network.
+faster-whisper>=1.1,<2

@@ -1,0 +1,8 @@
+# Allow-list: everything else (.env, .venv, .claude, input/, output/, projects/, library/) stays out.
+*
+!studio
+!web
+!requirements-optional.txt
+**/__pycache__
+**/*.pyc
+**/.env

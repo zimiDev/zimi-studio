@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ZIMI Studio</title>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/layout.css">
+<link rel="stylesheet" href="/css/timeline.css">
+<link rel="stylesheet" href="/css/panels.css">
+<link rel="stylesheet" href="/css/studio.css">
+<link rel="icon" href="data:,">
+</head>
+<body data-tab="preview">
+<header class="topbar">
+  <div class="brandmark" aria-label="ZIMI Studio"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i></span><span class="word">ZIMI<b>Studio</b></span></div>
+  <div class="project">
+    <label class="sr" for="jobSelect">Project</label>
+    <select id="jobSelect"><option value="">No project open</option></select>
+    <span id="jobState" class="pill" hidden></span>
+  </div>
+  <div id="engineChips" class="chips" aria-label="Engine status"></div>
+  <div class="presence" id="presence" aria-label="Agents working now"></div>
+  <div class="actions">
+    <button id="studioBtn" class="btn" type="button" aria-pressed="false" title="Recording layout (Esc exits)"><span class="lbl-full">Studio view</span><span class="lbl-short">Studio</span></button>
+    <button id="undoBtn" class="btn icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
+    <button id="redoBtn" class="btn icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled></button>
+    <button id="stopBtn" class="btn danger" hidden>Stop</button>
+    <button id="resumeBtn" class="btn" hidden>Resume</button>
+    <button id="renderBtn" class="btn" disabled>Render preview</button>
+    <button id="exportBtn" class="btn primary" disabled>Export</button>
+    <button id="drawerBtn" class="btn icon drawer-toggle" aria-label="Open inspector and agents" aria-expanded="false" aria-controls="sidePanel"></button>
+  </div>
+</header>
+
+<main class="workspace">
+  <aside id="libraryPanel" class="panel library" aria-label="Library">
+    <div class="tabs" role="tablist" aria-label="Library sections">
+      <button role="tab" data-lib="media" aria-selected="true">Media</button>
+      <button role="tab" data-lib="assemble" aria-selected="false">Assemble</button>
+      <button role="tab" data-lib="motion" aria-selected="false">Motion</button>
+      <button role="tab" data-lib="brand" aria-selected="false">Brand</button>
+      <button role="tab" data-lib="trends" aria-selected="false">Trends</button>
+    </div>
+    <div class="tabbody" data-libbody="media">
+      <label class="dropzone" id="dropzone">
+        <input id="uploadInput" type="file" multiple accept="video/*,audio/*,image/png,image/jpeg,image/webp">
+        <b>Add footage</b><span>Drop or browse. Video to 1 GB, audio and images to 50 MB.</span>
+      </label>
+      <progress id="uploadProgress" max="1" value="0" hidden></progress>
+      <div class="binbar"><span id="binCount">Media bin</span><button id="newProjectBtn" class="btn small" disabled>New project from selection</button></div>
+      <ul id="mediaList" class="media-list"></ul>
+    </div>
+    <div class="tabbody" data-libbody="assemble" hidden>
+      <form id="assembleForm" class="form">
+        <p id="assembleSelection" class="hint"></p>
+        <fieldset class="modes"><legend>Who edits</legend>
+          <label class="mode"><input type="radio" name="mode" value="auto" checked><span><b>Auto</b><small>Local, rule-based. Nothing leaves this computer.</small></span></label>
+          <label class="mode"><input type="radio" name="mode" value="claude"><span><b>Claude agents</b><small id="claudeReason">Checking availability</small></span></label>
+        </fieldset>
+        <div id="consentBox" class="consent" hidden>
+          <p><b>What is sent to Claude:</b> the brief, selected file names, media metadata and analysis numbers, still frames sampled from the selected videos, the timeline, selected trend notes and, if you enable it, the locally made transcript.</p>
+          <p><b>Not sent:</b> video, audio or image files.</p>
+          <label class="check"><input type="checkbox" id="consentCheck"> I consent to send this for this job</label>
+        </div>
+        <label class="field"><span>Brief</span><textarea id="briefInput" rows="3" maxlength="2000" placeholder="Assemble this for Instagram. Lead with the result."></textarea></label>
+        <label class="field"><span>Style</span><select id="styleSelect"><option value="auto">Auto (pick from brief and footage)</option></select></label>
+        <p id="styleNote" class="hint"></p>
+        <div class="field"><span id="formatLabel">Format</span><div class="segmented" id="formatSeg" role="radiogroup" aria-labelledby="formatLabel"></div></div>
+        <div class="row">
+          <label class="field"><span>Target length (s)</span><input id="durationInput" type="number" min="3" max="600" value="30"></label>
+          <label class="field"><span>Language</span><select id="languageSelect"><option value="auto">Auto</option><option value="uz">O‘zbekcha</option><option value="en">English</option><option value="ru">Русский</option></select></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>Pace</span><select id="paceSelect"><option value="">Style default</option><option value="calm">Calm</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
+          <label class="field"><span>Render</span><select id="qualitySelect"><option value="preview">Preview</option><option value="full">Full quality</option></select></label>
+        </div>
+        <label class="check"><input type="checkbox" id="transcribeCheck"> Transcribe speech locally</label>
+        <p id="transcribeReason" class="hint"></p>
+        <fieldset id="trendPick" class="trendpick" hidden><legend>Trend notes to consider</legend></fieldset>
+        <button id="assembleBtn" type="submit" class="btn primary wide">Assemble</button>
+        <p id="assembleError" class="error" role="alert"></p>
+      </form>
+    </div>
+    <div class="tabbody" data-libbody="motion" hidden>
+      <form id="motionForm" class="form" novalidate>
+        <p class="disclaimer">Text to motion graphics. Works offline, no footage needed. Effects and beat are synthesized locally; music only if you add your own audio file.</p>
+        <label class="field"><span>Text, one line per scene</span><textarea id="motionLines" rows="7" placeholder="2026 tugadi.&#10;Rejalar tayyormi?&#10;2026 → 2027"></textarea></label>
+        <p id="motionCount" class="hint"></p>
+        <label class="field"><span>Call to action</span><input id="motionCta" maxlength="60"></label>
+        <div class="row">
+          <label class="field"><span>Language</span><select id="motionLanguage"><option value="uz">O‘zbekcha</option><option value="en">English</option><option value="ru">Русский</option></select></label>
+          <label class="field"><span>Palette</span><select id="motionPalette"><option value="red">Red</option><option value="mono">Mono</option><option value="cream">Cream</option></select></label>
+        </div>
+        <div class="field"><span id="motionFormatLabel">Format</span><div class="segmented" id="motionFormat" role="radiogroup" aria-labelledby="motionFormatLabel"></div></div>
+        <label class="field"><span>Seconds per scene <output id="motionBeatOut" for="motionBeat">2.2 s</output></span><input id="motionBeat" type="range" min="1.2" max="4" step="0.1" value="2.2"></label>
+        <p id="motionImages" class="hint"></p>
+        <label class="field"><span>Sound</span><select id="motionSound"><option value="sfx">Effects</option><option value="sfx+bed">Effects + beat</option><option value="none">No sound</option></select></label>
+        <label class="field"><span>Music</span><select id="motionMusic"><option value="">No music</option></select></label>
+        <label class="field"><span>Render</span><select id="motionQuality"><option value="preview">Preview</option><option value="full">Full quality</option></select></label>
+        <button id="motionBtn" type="submit" class="btn primary wide">Create motion video</button>
+        <p id="motionError" class="error" role="alert"></p>
+      </form>
+    </div>
+    <div class="tabbody" data-libbody="brand" hidden>
+      <section class="block"><h3>Brand kits</h3><ul id="brandList" class="cards"></ul>
+        <details class="fold"><summary>New brand kit</summary>
+          <form id="brandForm" class="form">
+            <label class="field"><span>Name</span><input id="brandName" required maxlength="80"></label>
+            <div class="swatches">
+              <label>Primary<input type="color" id="brandPrimary" value="#d4f25a"></label>
+              <label>Second<input type="color" id="brandSecondary" value="#8f9bff"></label>
+              <label>Text<input type="color" id="brandText" value="#ffffff"></label>
+              <label>Backdrop<input type="color" id="brandBackground" value="#101114"></label>
+            </div>
+            <label class="field"><span>Logo position</span><select id="brandLogoPos"><option value="tr">Top right</option><option value="tl">Top left</option><option value="br">Bottom right</option><option value="bl">Bottom left</option></select></label>
+            <button class="btn wide" type="submit">Create brand kit</button>
+          </form>
+        </details>
+      </section>
+      <section class="block"><h3>Templates</h3><ul id="templateList" class="cards"></ul>
+        <form id="templateForm" class="form inline"><label class="sr" for="templateName">Template name</label><input id="templateName" placeholder="Template name" maxlength="80"><button class="btn" type="submit">Save current</button></form>
+      </section>
+      <p id="brandError" class="error" role="alert"></p>
+    </div>
+    <div class="tabbody" data-libbody="trends" hidden>
+      <p class="disclaimer">Trend notes are evidence you record, with dates. They are not a live feed and do not predict reach.</p>
+      <label class="field"><span>Report</span><select id="trendSelect"><option value="">No report selected</option></select></label>
+      <div id="trendDetail"></div>
+      <details class="fold" id="evidenceFold" hidden><summary>Add evidence</summary>
+        <form id="evidenceForm" class="form">
+          <label class="field"><span>Source link (required)</span><input id="evUrl" type="url" required></label>
+          <label class="field"><span>Observed on (required)</span><input id="evDate" type="date" required></label>
+          <label class="field"><span>Pattern observed</span><input id="evPattern" required maxlength="300"></label>
+          <div class="row">
+            <label class="field"><span>Source type</span><select id="evType"><option value="operator-observation">My observation</option><option value="official-guidance">Official guidance</option><option value="operator-analytics">My analytics</option><option value="web-research">Web research</option></select></label>
+            <label class="field"><span>Confidence</span><select id="evConfidence"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+          </div>
+          <button class="btn wide" type="submit">Add evidence</button>
+        </form>
+      </details>
+      <details class="fold"><summary>New report</summary>
+        <form id="trendForm" class="form">
+          <label class="field"><span>Niche</span><input id="trNiche" required maxlength="80"></label>
+          <div class="row">
+            <label class="field"><span>Country (2 letters)</span><input id="trCountry" required maxlength="2" value="UZ"></label>
+            <label class="field"><span>Language</span><input id="trLanguage" required maxlength="10" value="uz"></label>
+          </div>
+          <label class="field"><span>Audience</span><input id="trAudience" required maxlength="200"></label>
+          <button class="btn wide" type="submit">Create report</button>
+        </form>
+      </details>
+      <p id="trendError" class="error" role="alert"></p>
+    </div>
+  </aside>
+
+  <section id="consolePanel" class="panel console" aria-label="Ops console" hidden>
+    <div class="console-head"><h2>Ops console</h2><span id="consoleState"></span><span id="consoleCount"></span></div>
+    <p id="consoleEmpty">Waiting for recorded events. Open a project or start a run.</p>
+    <ol id="consoleList"></ol>
+  </section>
+
+  <section id="monitorPanel" class="panel monitor" aria-label="Program monitor">
+    <div class="monitor-head">
+      <span id="sourceTag" class="tag">NO PROJECT</span>
+      <div class="segmented small" role="radiogroup" aria-label="Monitor source">
+        <button id="liveModeBtn" role="radio" aria-checked="true">Live proxy</button>
+        <button id="renderModeBtn" role="radio" aria-checked="false" disabled>Rendered</button>
+      </div>
+      <span class="spacer"></span>
+      <button id="guidesBtn" class="btn small ghost" aria-pressed="false">Safe zones</button>
+      <button id="frameBtn" class="btn small ghost" disabled>Accurate frame</button>
+    </div>
+    <div id="stageWrap" class="stage-wrap">
+      <div id="stage" class="stage">
+        <div id="proxyLayer" class="layer"></div>
+        <div id="overlayLayer" class="layer"></div>
+        <div id="textLayer" class="layer textlayer"></div>
+        <div id="captionLayer" class="layer textlayer"></div>
+        <video id="renderedVideo" class="layer" playsinline hidden></video>
+        <img id="frameImage" class="layer" alt="Accurate rendered frame" hidden>
+        <div id="guides" class="layer guides" hidden><i class="g-top"><b>Top UI</b></i><i class="g-right"><b>Actions</b></i><i class="g-bottom"><b>Caption and account</b></i></div>
+        <div id="reticle" class="reticle" hidden></div>
+        <div id="stageEmpty" class="stage-empty"><b>Start with footage</b><span>Add footage to the media bin, select it, then create a project or assemble.</span></div>
+      </div>
+    </div>
+    <div id="outputsBar" class="outputs" hidden></div>
+    <div class="transport">
+      <span id="timecode" class="timecode">00:00:00</span>
+      <div class="controls">
+        <button id="toStartBtn" class="btn icon ghost" aria-label="Go to start (Home)"></button>
+        <button id="stepBackBtn" class="btn icon ghost" aria-label="Previous frame (Left arrow)"></button>
+        <button id="playBtn" class="btn play" aria-label="Play or pause (Space)"></button>
+        <button id="stepFwdBtn" class="btn icon ghost" aria-label="Next frame (Right arrow)"></button>
+        <button id="loopBtn" class="btn icon ghost" aria-label="Loop playback" aria-pressed="false"></button>
+        <button id="muteBtn" class="btn icon ghost" aria-label="Mute monitor" aria-pressed="false"></button>
+      </div>
+      <span id="durationLabel" class="timecode dim">00:00:00</span>
+    </div>
+    <p id="proxyNote" class="proxy-note">Proxy plays source files with approximate transitions and text. Effects and grade appear in renders.</p>
+  </section>
+
+  <aside id="sidePanel" class="panel side" aria-label="Inspector and agents">
+    <h2 class="studio-head">Agents</h2>
+    <div class="tabs" role="tablist" aria-label="Side panel sections">
+      <button role="tab" data-side="agents" aria-selected="true">Agents</button>
+      <button role="tab" data-side="inspector" aria-selected="false">Inspector</button>
+      <button role="tab" data-side="log" aria-selected="false">Session log</button>
+    </div>
+    <div class="tabbody" data-sidebody="agents">
+      <div class="legend"><span class="badge o-claude">CLAUDE</span> real agent <span class="badge o-stage">STAGE</span> local pipeline <span class="badge o-user">YOU</span></div>
+      <div id="stageProgress" class="stageprog" hidden><div><span class="badge o-stage">STAGE</span><span id="stageText"></span><b id="stagePct"></b></div><progress id="stageBar" max="100" value="0"></progress></div>
+      <ul id="agentList" class="agents"></ul>
+      <details class="fold" id="idleFold"><summary id="idleSummary">Idle roster</summary><ul id="idleList" class="roster"></ul></details>
+    </div>
+    <div class="tabbody" data-sidebody="inspector" hidden><div id="inspector"></div></div>
+    <div class="tabbody" data-sidebody="log" hidden>
+      <div class="replaybar">
+        <button id="replayBtn" class="btn small" disabled>Replay session</button>
+        <label class="sr" for="replaySpeed">Replay speed</label>
+        <select id="replaySpeed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+      </div>
+      <ol id="logList" class="log"></ol>
+      <p id="logEmpty" class="hint">Events appear here when a project records them.</p>
+    </div>
+  </aside>
+
+  <section id="timelinePanel" class="panel timeline" aria-label="Timeline">
+    <div class="tl-toolbar">
+      <h2>Timeline</h2>
+      <button id="splitBtn" class="btn small ghost" disabled>Split <kbd>S</kbd></button>
+      <button id="deleteBtn" class="btn small ghost" disabled>Delete <kbd>Del</kbd></button>
+      <button id="addTextBtn" class="btn small ghost" disabled>Add text</button>
+      <button id="snapBtn" class="btn small ghost" aria-pressed="true">Snap</button>
+      <span id="replayFlag" class="replayflag" hidden>REPLAY<button id="replayStopBtn" class="btn small">End replay</button></span>
+      <span class="spacer"></span>
+      <span id="tlInfo" class="mono dim"></span>
+      <button id="fitBtn" class="btn small ghost">Fit</button>
+      <label class="sr" for="zoomRange">Zoom</label>
+      <input id="zoomRange" type="range" min="0" max="100" value="45">
+    </div>
+    <div class="tl-body">
+      <div class="tl-heads" aria-hidden="true">
+        <div class="head ruler-head"></div>
+        <div class="head h-overlay"><b>V2</b><span>Overlay</span></div>
+        <div class="head h-video"><b>V1</b><span>Main</span></div>
+        <div class="head h-text"><b>T1</b><span>Text</span></div>
+        <div class="head h-captions"><b>S1</b><span>Captions</span></div>
+        <div class="head h-wave"><b>A1</b><span>Clip audio</span></div>
+        <div class="head h-audio"><b>A2</b><span>Music / VO</span></div>
+      </div>
+      <div id="tlScroll" class="tl-scroll">
+        <div id="tlContent" class="tl-content">
+          <div id="ruler" class="ruler" aria-label="Time ruler"></div>
+          <div class="lane l-overlay" data-track="overlay"></div>
+          <div class="lane l-video" data-track="video"></div>
+          <div class="lane l-text" data-track="text"></div>
+          <div class="lane l-captions" data-track="captions"></div>
+          <div class="lane l-wave" data-track="wave"></div>
+          <div class="lane l-audio" data-track="audio"></div>
+          <div id="playhead" class="playhead"><i></i></div>
+          <div id="snapline" class="snapline" hidden></div>
+        </div>
+      </div>
+      <div id="tlEmpty" class="tl-empty">No clips yet. Create a project from your media, or run Assemble.</div>
+    </div>
+  </section>
+</main>
+
+<nav class="mobilenav" aria-label="Sections">
+  <button data-mtab="media">Media</button>
+  <button data-mtab="preview" aria-current="true">Preview</button>
+  <button data-mtab="timeline">Timeline</button>
+  <button data-mtab="agents">Agents</button>
+  <button data-mtab="inspector">Inspector</button>
+</nav>
+<div id="cursorLayer" class="cursor-layer" aria-hidden="true"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

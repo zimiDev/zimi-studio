@@ -1,0 +1,64 @@
+# Local-only deployment. See docs/DEPLOY.md and docs/SECURITY.md.
+x-hardening: &hardening
+  build:
+    context: .
+    args:
+      WITH_WHISPER: "${WITH_WHISPER:-0}"
+  image: zimi-studio-pro:local
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=${ZIMI_TMP:-1g},mode=1777"]
+  pids_limit: 256
+  mem_limit: "${ZIMI_MEM:-4g}"
+  cpus: "${ZIMI_CPUS:-4}"
+
+services:
+  # One-shot CLI with no network interface at all.
+  renderer:
+    <<: *hardening
+    network_mode: none
+    healthcheck:
+      disable: true
+    volumes:
+      - ./input:/app/input:ro
+      - ./output:/app/output
+      - ./projects:/app/projects
+      - ./library:/app/library:ro
+    command: ["styles"]
+
+  editor:
+    <<: *hardening
+    profiles: ["editor"]
+    restart: unless-stopped
+    environment:
+      ZIMI_CONTAINER: "1"
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks: [local_only]
+    # Block Docker's embedded DNS from forwarding lookups to the host's resolvers.
+    dns: ["127.0.0.1"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8765/api/health',timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./projects:/app/projects
+      - ./library:/app/library
+    command: ["serve", "--port", "8765"]
+
+networks:
+  # An `internal: true` network cannot reliably publish ports (the v0.2 defect). This is an
+  # ordinary bridge without outbound NAT, so 127.0.0.1:8765 works and Internet egress does not.
+  local_only:
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
+      com.docker.network.bridge.name: "zimi0"
