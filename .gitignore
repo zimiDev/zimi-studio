@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+.claude/settings.local.json
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+projects/*
+!projects/.gitkeep
+library/*
+!library/.gitkeep
+*.log

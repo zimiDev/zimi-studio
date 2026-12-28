@@ -1,0 +1,6 @@
+#!/bin/sh
+# Starts the "zimi" MCP server for Claude Code (see .mcp.json). Uses the project venv when present.
+cd "$(dirname "$0")/.." || exit 1
+PY=python3
+[ -x .venv/bin/python ] && PY=.venv/bin/python
+exec "$PY" -m studio.mcp_server
