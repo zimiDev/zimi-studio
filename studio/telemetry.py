@@ -43,7 +43,7 @@ ARG_KEYS = frozenset((
     'id', 'file', 'in', 'out', 'index', 'at', 'start', 'end', 'count', 'width', 'duration', 'speed', 'from', 'to', 'type',
     'effect', 'prop', 'mode', 'x', 'y', 'fit', 'volume', 'mute', 'text', 'preset', 'position', 'layout', 'role',
     'fade_in', 'fade_out', 'style', 'format', 'language', 'caption_style', 'brand', 'target_lufs', 'denoise',
-    'duck', 'hook', 'post_caption', 'cta', 'cover_text', 'cover_time', 'notes',
+    'duck', 'voice', 'smooth', 'strength', 'lead', 'tail', 'color', 'similarity', 'blend', 'hook', 'post_caption', 'cta', 'cover_text', 'cover_time', 'notes',
 ))
 TEXT_MAX = 80
 

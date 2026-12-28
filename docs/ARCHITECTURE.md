@@ -107,6 +107,16 @@ sharpness; mostly-background moments are skipped. Fast/balanced: punch zooms, on
 every source has no audio, or its transcript shows speech ratio < 0.02), a flash or whip at act changes, `kinetic-slam` titles. Calm is gentler.
 Every choice is written to `decisions.json`. Sources over 120 s lose their first 5% (title cards).
 
+### studio/quality.py
+Read-only measurements. `report(names)`: blur (`blurdetect`), mean luma, and repeated footage from one difference hash
+per second. `sync(a, b)`: offset between two recordings from log-energy onsets, 0.01 s resolution; raises `SyncError`
+when the match is not reliable (short overlaps need a higher score).
+
+### Optional V1 and V2 fields
+V1: `smooth` (motion-compensated slow motion), `stabilize` (0-1, vidstab two-pass, `deshake` without it), `freeze`
+(seconds one frame is held; `item_duration` returns it), `lead` / `tail` (J/L cuts; the mixer then re-reads source
+sound). V2: `key` `{color, similarity, blend}`. Old timelines without these fields render as before.
+
 ### studio/reframe.py
 `track(name)` (cached `*.subject.json`): per 0.5 s column profile of likely-subject pixels (colour, edges, motion; a
 heuristic, not detection). `crop_path(track, a, b, fraction)` gives a smoothed, speed-limited crop path, stored as

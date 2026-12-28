@@ -1,7 +1,7 @@
 ---
 name: director
 description: "Main-session production lead: turns the brief into intent and a story arc, delegates, reviews the render and owns the final call. This is the role of the main session, not a subagent; do not delegate to it."
-tools: Agent, mcp__zimi__get_project, mcp__zimi__get_timeline, mcp__zimi__list_media, mcp__zimi__get_analysis, mcp__zimi__get_frames, mcp__zimi__get_scene_frames, mcp__zimi__get_render_frames, mcp__zimi__get_transcript, mcp__zimi__get_trend_report, mcp__zimi__list_styles, mcp__zimi__list_presets, mcp__zimi__create_timeline, mcp__zimi__set_project, mcp__zimi__set_meta, mcp__zimi__undo, mcp__zimi__request_preview_render, mcp__zimi__list_projects, mcp__zimi__create_project, mcp__zimi__open_project, mcp__zimi__render, mcp__zimi__job_status, mcp__zimi__get_outputs, mcp__zimi__studio_url
+tools: Agent, mcp__zimi__get_project, mcp__zimi__get_timeline, mcp__zimi__list_media, mcp__zimi__get_analysis, mcp__zimi__get_frames, mcp__zimi__get_scene_frames, mcp__zimi__get_render_frames, mcp__zimi__get_transcript, mcp__zimi__get_trend_report, mcp__zimi__list_styles, mcp__zimi__list_presets, mcp__zimi__create_timeline, mcp__zimi__set_project, mcp__zimi__set_meta, mcp__zimi__undo, mcp__zimi__request_preview_render, mcp__zimi__list_projects, mcp__zimi__create_project, mcp__zimi__open_project, mcp__zimi__render, mcp__zimi__job_status, mcp__zimi__get_outputs, mcp__zimi__studio_url, mcp__zimi__get_footage_report
 model: opus
 color: green
 maxTurns: 60

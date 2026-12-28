@@ -48,7 +48,7 @@ MAX_WAIT = 50
 SESSION_TOOLS = ('list_projects', 'create_project', 'open_project', 'render', 'job_status', 'get_outputs', 'studio_url')
 # Standalone tools that work while no project is open (catalogue reads and session tools).
 NO_PROJECT = frozenset(SESSION_TOOLS) | {'list_media', 'list_styles', 'list_presets', 'generate_motion_scenes',
-                                        'get_frames', 'get_scene_frames'}
+                                        'get_frames', 'get_scene_frames', 'get_footage_report', 'sync_clips'}
 NO_PROJECT_MESSAGE = 'No project is open. Call create_project, or list_projects and then open_project.'
 INSTRUCTIONS = ('Interactive ZIMI Studio session. Create or open a project, edit it with the tools, call render, '
                 'poll job_status until it is done or failed, look at the result with get_render_frames, '
@@ -144,6 +144,11 @@ def build_tools(session=False):
         ('get_timeline', 'Full timeline JSON.', _obj()),
         ('list_media', 'Media available to this job with duration, size and audio presence.', _obj()),
         ('get_analysis', 'Measured analysis of one source: silences, scenes, loudness, motion, focus.', _obj({'file': file}, ('file',))),
+        ('get_footage_report', 'Measured problems in the footage: blurry, under- and overexposed spans of each video, and '
+         'footage repeated between files. Default: all videos of this job.',
+         _obj({'files': {'type': 'array', 'items': file, 'maxItems': 40}})),
+        ('sync_clips', 'Multicamera: measure the offset between two recordings of the same event from their sound. '
+         'Then cut between them with add_clip using in + offset.', _obj({'a': file, 'b': file}, ('a', 'b'))),
         ('get_frames', 'SEE the footage: a contact sheet (image) of evenly spaced frames from one source video, each '
          'stamped with its source time. Look before choosing shots; write on-screen text only about what is visible.',
          _obj({'file': file, 'start': _num(0, desc='Source seconds, default 0'), 'end': _num(0, desc='Source seconds, default end'),
@@ -172,7 +177,20 @@ def build_tools(session=False):
         ('split_clip', 'Split a V1 clip "at" seconds from its own start.', _obj({'id': item, 'at': _num(0.1)}, ('id', 'at'))),
         ('delete_item', 'Delete any timeline item.', _obj({'id': item}, ('id',))),
         ('set_speed', 'Constant "speed", or a ramp with both "from" and "to" (0.25-4).',
-         _obj({'id': item, 'speed': _num(0.25, 4), 'from': _num(0.25, 4), 'to': _num(0.25, 4)}, ('id',))),
+         _obj({'id': item, 'speed': _num(0.25, 4), 'from': _num(0.25, 4), 'to': _num(0.25, 4),
+               'smooth': {'type': 'boolean', 'description': 'Below 1x: compute in-between frames (slow to render; '
+                          'can smear fast or crossing motion, so check the frames)'}}, ('id',))),
+        ('freeze_frame', 'Hold the frame "at" seconds from the clip start for "duration" seconds (splits the clip and '
+         'inserts a silent still). On an existing freeze frame, only changes its duration.',
+         _obj({'id': item, 'at': _num(0.1), 'duration': _num(0.1, 30)}, ('id', 'duration'))),
+        ('set_stabilize', 'Steady a shaky V1 clip: strength 0 (off) to 1. Crops in slightly. Not for deliberate camera moves.',
+         _obj({'id': item, 'strength': _num(0, 1)}, ('id', 'strength'))),
+        ('set_audio_offset', 'J cut: "lead" seconds of this clip\'s sound before its picture. L cut: "tail" seconds of its '
+         'sound over the next picture. The neighbour\'s sound gives way. 0 removes.',
+         _obj({'id': item, 'lead': _num(0, timeline.MAX_OFFSET), 'tail': _num(0, timeline.MAX_OFFSET)}, ('id',))),
+        ('set_chroma_key', 'Make one colour of a V2 overlay transparent (green screen). color null removes the key.',
+         _obj({'id': item, 'color': _nullable(_str('#RRGGBB of the screen as filmed, e.g. #00B140', 7)),
+               'similarity': _num(0.01, 0.5), 'blend': _num(0, 0.5)}, ('id', 'color'))),
         ('set_transition', 'Transition into a V1 clip. Changes later clip timings.',
          _obj({'id': item, 'type': _str(enum=transitions), 'duration': _num(0.1, 2)}, ('id', 'type'))),
         ('set_effect', 'Visual effect on a V1 clip.', _obj({'id': item, 'effect': _str(enum=effects)}, ('id', 'effect'))),
@@ -204,6 +222,7 @@ def build_tools(session=False):
          _obj({'style': style, 'format': fmt, 'language': language, 'caption_style': _nullable(_str(enum=caption_presets)),
                'brand': _nullable(_str(limit=40)), 'target_lufs': _num(-24, -9), 'denoise': {'type': 'boolean'},
                'duck': {'type': 'boolean'},
+               'voice': {'type': 'boolean', 'description': 'Voice enhancement: noise, rumble, clarity, sibilance, even level'},
                'sound': _nullable({'type': 'object', 'additionalProperties': False,
                                    'description': 'Synthesized sound design: beat bed, hits on every cut, whooshes into '
                                                   'the listed clip ids, a riser at "riser" seconds. null removes it.',
@@ -455,6 +474,7 @@ class Server:
         layout = timeline.video_layout(tl)
         clips = [{**{k: it.get(k) for k in ('id', 'file', 'in', 'out', 'speed', 'ramp', 'fit', 'reframe', 'effect',
                                            'transition', 'volume', 'mute', 'keyframes')},
+                  **{k: it[k] for k in ('smooth', 'stabilize', 'freeze', 'lead', 'tail') if it.get(k)},
                   'start': a, 'end': b} for it, (a, b) in zip(tl['tracks']['video'], layout)]
         return {'job': self.job, 'version': tl['version'], 'format': tl['format'], 'style': tl['style'],
                 'language': tl['language'], 'brand': tl.get('brand'), 'caption_style': tl.get('caption_style'),
@@ -506,6 +526,24 @@ class Server:
                 result[k] = v[::step]
                 result[k + '_sample_step'] = step
         return result
+
+    def t_get_footage_report(self, args):
+        from . import quality
+        names = [self._file(n, ('video',)) for n in args['files']] if args.get('files') else [
+            m['name'] for m in self.t_list_media({}) if m.get('width') and not m['name'].startswith('motion-')]
+        if not names:
+            raise ToolError('No video to measure')
+        return quality.report(list(dict.fromkeys(names))[:40])
+
+    def t_sync_clips(self, args):
+        from . import quality
+        names = [self._file(args[k], ('video',)) for k in ('a', 'b')]
+        if names[0] == names[1]:
+            raise ToolError('Give two different files')
+        try:
+            return quality.sync(*names)
+        except quality.SyncError as ex:
+            raise ToolError(str(ex)) from None
 
     def _picture(self, fn, args):
         name = self._file(args['file'], ('video',))

@@ -5,16 +5,16 @@ Claude Code's `color` field accepts named colors only (red, blue, green, yellow,
 
 | Agent | Model | Claude color | UI hex | Tools |
 |---|---|---|---|---|
-| director | opus | green | #68e0c6 | Agent, get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_render_frames, get_transcript, get_trend_report, list_styles, list_presets, create_timeline, set_project, set_meta, undo, request_preview_render, list_projects, create_project, open_project, render, job_status, get_outputs, studio_url |
-| research | haiku | blue | #90beff | get_project, get_timeline, list_media, get_analysis, get_scene_frames, get_transcript |
+| director | opus | green | #68e0c6 | Agent, get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_render_frames, get_transcript, get_trend_report, list_styles, list_presets, create_timeline, set_project, set_meta, undo, request_preview_render, list_projects, create_project, open_project, render, job_status, get_outputs, studio_url, get_footage_report |
+| research | haiku | blue | #90beff | get_project, get_timeline, list_media, get_analysis, get_scene_frames, get_transcript, get_footage_report, sync_clips |
 | trend | haiku | orange | #eab67f | get_trend_report, list_styles |
 | scriptwriter | sonnet | purple | #cd9bff | get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_transcript |
 | storyboard | sonnet | pink | #f9a4c2 | get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_transcript, list_styles, generate_motion_scenes |
-| editor | sonnet | blue | #80c6ff | get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_render_frames, get_transcript, list_presets, list_styles, create_timeline, add_clip, trim_clip, move_clip, split_clip, delete_item, set_speed, set_transition, set_reframe, add_overlay, set_project, undo, redo |
-| visual | sonnet | green | #c6e796 | get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_render_frames, list_presets, set_reframe, set_keyframes, add_overlay, delete_item |
+| editor | sonnet | blue | #80c6ff | get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_render_frames, get_transcript, list_presets, list_styles, create_timeline, add_clip, trim_clip, move_clip, split_clip, delete_item, set_speed, set_transition, set_reframe, add_overlay, set_project, undo, redo, freeze_frame, set_stabilize, set_audio_offset, sync_clips, get_footage_report |
+| visual | sonnet | green | #c6e796 | get_project, get_timeline, list_media, get_analysis, get_frames, get_scene_frames, get_render_frames, list_presets, set_reframe, set_keyframes, add_overlay, delete_item, set_stabilize, set_chroma_key |
 | motion | sonnet | yellow | #f1c46b | get_project, get_timeline, list_media, get_render_frames, list_styles, list_presets, add_text, edit_text, delete_item, set_keyframes, set_effect, generate_motion_scenes |
 | colorist | sonnet | red | #f5a08b | get_project, get_timeline, list_media, get_frames, get_scene_frames, get_render_frames, list_styles, list_presets, set_effect, set_project |
-| audio | sonnet | cyan | #a4dfd6 | get_project, get_timeline, list_media, get_analysis, set_audio, add_audio, delete_item, set_project |
+| audio | sonnet | cyan | #a4dfd6 | get_project, get_timeline, list_media, get_analysis, set_audio, add_audio, delete_item, set_project, set_audio_offset |
 | captions | sonnet | yellow | #e7d59a | get_project, get_timeline, list_media, get_render_frames, get_transcript, list_styles, list_presets, set_captions, edit_text |
 | copywriter | sonnet | purple | #d9b8ff (new) | get_project, get_timeline, list_media, get_render_frames, get_transcript, set_meta |
 | brand | haiku | pink | #ffb3d1 (new) | get_project, get_timeline, list_media, get_render_frames, list_presets, set_project, add_text, edit_text |
