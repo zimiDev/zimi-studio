@@ -500,7 +500,7 @@ class Server:
         except ImportError:
             raise ToolError('Analysis module is not available in this installation') from None
         result = dict(analysis.analyze(name))
-        for k, v in result.items():
+        for k, v in list(result.items()):
             if isinstance(v, list) and len(v) > 240:
                 step = -(-len(v) // 240)
                 result[k] = v[::step]
