@@ -110,6 +110,18 @@ your request
 
 Agents change the project only through the local `zimi` MCP server. Every edit is validated, versioned, undoable and labelled with who made it. The deterministic local pipeline is shown as **STAGE**, never as an AI agent. Full roster and tools: [docs/AGENTS.md](docs/AGENTS.md).
 
+### A real session, not a mock-up
+
+These captures come from one real, unedited Claude Code run (`claude --agent director`, 47 turns, about $1.44 of usage) that turned a 10-minute film into a 30-second Reel. Every **CLAUDE** badge, cursor and console line is a recorded event from that run; nothing was staged or drawn in.
+
+<p align="center"><img src="docs/assets/agents-session.gif" alt="Studio view during a real Claude agent session: events stream into the console while clips appear on the timeline" width="100%"></p>
+
+| The editor agent reframing clips | Agents and the local pipeline working together | The director reviewing its own render |
+|---|---|---|
+| <img src="docs/assets/agents-editing.jpg" alt="Director and Editor agents working, with the editor's cursor on the timeline"> | <img src="docs/assets/agents-live.jpg" alt="Claude agents (director, audio, visual) next to STAGE render steps, with coloured agent cursors on the timeline"> | <img src="docs/assets/agents-review.jpg" alt="The director calls get_render_frames to inspect the finished render before reporting"> |
+
+<sub>Footage: Big Buck Bunny © Blender Foundation, CC BY 3.0 (peach.blender.org). Captures from a preview render.</sub>
+
 ## Privacy and rights
 
 - **No auto-publishing.** You review and upload the video yourself.
