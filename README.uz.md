@@ -110,6 +110,18 @@ sizning so'rovingiz
 
 Agentlar loyihani faqat lokal `zimi` MCP serveri orqali o'zgartiradi. Har bir o'zgarish tekshiriladi, versiyalanadi, ortga qaytarilishi mumkin va kim qilgani yoziladi. Oddiy lokal algoritm ishi **STAGE** deb ko'rsatiladi, AI agent deb emas. To'liq ro'yxat: [docs/AGENTS.md](docs/AGENTS.md).
 
+### Haqiqiy sessiya, maket emas
+
+Quyidagi suratlar bitta haqiqiy, tahrirlanmagan Claude Code sessiyasidan olingan (`claude --agent director`, 47 qadam, taxminan $1.44). Agentlar unda 10 daqiqalik filmdan 30 soniyalik Reel yasadi. Har bir **CLAUDE** belgisi, kursor va konsol qatori o'sha sessiyada yozilgan haqiqiy hodisa. Hech narsa sahnalashtirilmagan va qo'shib chizilmagan.
+
+<p align="center"><img src="docs/assets/agents-session.gif" alt="Haqiqiy Claude agentlari sessiyasi paytidagi Studio view" width="100%"></p>
+
+| Editor agenti kliplarni kadrlayapti | Agentlar va lokal pipeline birga ishlayapti | Director o'z renderini tekshiryapti |
+|---|---|---|
+| <img src="docs/assets/agents-editing.jpg" alt="Director va Editor agentlari ishlayapti"> | <img src="docs/assets/agents-live.jpg" alt="Claude agentlari va STAGE render bosqichlari, timeline'da rangli kursorlar"> | <img src="docs/assets/agents-review.jpg" alt="Director get_render_frames bilan tayyor renderni ko'ryapti"> |
+
+<sub>Footage: Big Buck Bunny © Blender Foundation, CC BY 3.0 (peach.blender.org). Suratlar preview renderdan.</sub>
+
 ## Maxfiylik va huquqlar
 
 - **Avtomatik e'lon qilish yo'q.** Videoni o'zingiz ko'rib, o'zingiz yuklaysiz.
