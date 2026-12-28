@@ -3,7 +3,7 @@ import { round, clamp } from './util.js';
 
 export const emptyTracks = () => ({ video: [], overlay: [], text: [], captions: [], audio: [] });
 export const speedOf = (it) => (it.ramp ? (it.ramp.from + it.ramp.to) / 2 : it.speed || 1);
-export const itemDuration = (it) => round((it.out - it.in) / speedOf(it));
+export const itemDuration = (it) => it.freeze || round((it.out - it.in) / speedOf(it));
 
 export function videoLayout(tl) {
   let t = 0;
@@ -45,6 +45,7 @@ export function find(tl, id) {
 
 /** Source time shown at clip-local timeline time u (speed or linear ramp). */
 export function sourceTime(it, u) {
+  if (it.freeze) return it.in;
   if (!it.ramp) return it.in + u * (it.speed || 1);
   const d = itemDuration(it) || 1;
   return it.in + it.ramp.from * u + ((it.ramp.to - it.ramp.from) * u * u) / (2 * d);
@@ -97,7 +98,7 @@ export function applyOp(tl, op) {
       return next;
     case 'set_project':
       for (const k of ['style', 'format', 'language', 'caption_style', 'brand']) if (k in op) next[k] = op[k];
-      for (const k of ['target_lufs', 'denoise', 'duck']) if (k in op) next.audio_master[k] = op[k];
+      for (const k of ['target_lufs', 'denoise', 'duck', 'voice']) if (k in op) next.audio_master[k] = op[k];
       return next;
     case 'set_meta':
       for (const [k, v] of Object.entries(op)) if (k !== 'op' && k !== 'trend' && k !== 'post_caption') next.meta[k] = v;
@@ -125,6 +126,16 @@ export function applyOp(tl, op) {
     case 'delete_item': t[track].splice(index, 1); break;
     case 'set_speed':
       if ('from' in op) { item.ramp = { from: op.from, to: op.to }; item.speed = 1; } else { item.speed = op.speed; item.ramp = null; }
+      if ('smooth' in op) item.smooth = op.smooth;
+      break;
+    case 'freeze_frame':
+      if (op.new_id) return null;            // splits the clip: fetch the result
+      item.freeze = op.duration;
+      break;
+    case 'set_stabilize': item.stabilize = op.strength; break;
+    case 'set_audio_offset': item.lead = op.lead; item.tail = op.tail; break;
+    case 'set_chroma_key':
+      if (op.color) item.key = { color: op.color, similarity: op.similarity, blend: op.blend }; else delete item.key;
       break;
     case 'set_transition': item.transition = { type: op.type, duration: op.duration }; break;
     case 'set_effect': item.effect = op.effect; break;

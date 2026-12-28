@@ -241,10 +241,27 @@ def _segment_key(ctx, item, frames):
     src = T.media_path(item['file'])
     st = src.stat()
     data = {'v': RENDER_VERSION, 'item': {k: item.get(k) for k in (
-        'file', 'in', 'out', 'speed', 'ramp', 'fit', 'reframe', 'effect', 'keyframes', 'volume', 'mute')},
+        'file', 'in', 'out', 'speed', 'ramp', 'fit', 'reframe', 'effect', 'keyframes', 'volume', 'mute')
+        } | {k: item[k] for k in ('smooth', 'stabilize', 'freeze') if item.get(k)},
         'source': [str(src), st.st_size, st.st_mtime_ns], 'size': [ctx.w, ctx.h], 'frames': frames,
         'style': ctx.style, 'accent': ctx.accent, 'quality': ctx.quality, 'encoder': ctx.encoder}
     return hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def _stabilizer(ctx, src, item, length, work):
+    """vidstab second-pass filter for this range (motion measured first), or deshake without vidstab."""
+    strength = item['stabilize']
+    try:
+        _ffmpeg(['-ss', item['in'], '-t', round(length, 4), '-i', src, '-an', '-vf',
+                 f'vidstabdetect=shakiness={round(4 + 6 * strength)}:accuracy=12:result=shake.trf', '-f', 'null', '-'],
+                cwd=work, cancel_event=ctx.cancel)
+        return (f'vidstabtransform=input=shake.trf:smoothing={round(6 + 34 * strength)}:optzoom=1:interpol=bicubic,'
+                'unsharp=5:5:0.4:3:3:0')
+    except RuntimeError as ex:
+        if isinstance(ex, Cancelled):
+            raise
+        reach = 16 * max(1, round(4 * strength))
+        return f'deshake=rx={reach}:ry={reach}:edge=mirror'
 
 
 def _render_segment(ctx, item, frames, out, threads):
@@ -254,6 +271,8 @@ def _render_segment(ctx, item, frames, out, threads):
     ramp = item.get('ramp')
     speed = item.get('speed', 1.0)
     chain = ['[0:v]setpts=PTS-STARTPTS']
+    freeze = item.get('freeze')
+    slowest = min(ramp['from'], ramp['to']) if ramp else speed
     if ramp and abs(ramp['from'] - ramp['to']) > 1e-6:
         s0, s1 = ramp['from'], ramp['to']
         a = (s1 - s0) / (2 * (length / ((s0 + s1) / 2)))
@@ -263,7 +282,13 @@ def _render_segment(ctx, item, frames, out, threads):
             speed = ramp['from']
         if abs(speed - 1) > 1e-6:
             chain.append(f'setpts=PTS/{speed}')
-    chain += [f'fps={FPS}', 'tpad=stop_mode=clone:stop_duration=3', f'trim=end_frame={frames}',
+    if item.get('smooth') and slowest < 1 and not freeze:
+        # Motion-compensated in-between frames, computed at output size to keep it affordable.
+        chain.append(f'scale=w={ctx.w * 2}:h={ctx.h * 2}:force_original_aspect_ratio=decrease:force_divisible_by=2,'
+                     f'minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1')
+    if freeze:
+        chain.append('trim=end_frame=1')
+    chain += [f'fps={FPS}', f'tpad=stop_mode=clone:stop_duration={freeze + 1 if freeze else 3}', f'trim=end_frame={frames}',
               f'setpts=N/{FPS}/TB', _fit_filter(ctx, item),
               'null' if _generated(ctx, item) else ctx.style['grade'], 'format=yuv420p']
     fx = effect_filter(item.get('effect', 'none'), ctx.w, ctx.h, frames, ctx.accent)
@@ -281,7 +306,7 @@ def _render_segment(ctx, item, frames, out, threads):
 
     args = [*encoders.global_args(ctx.encoder), '-ss', item['in'], '-t', round(length, 4), '-i', src]
     samples = frames * SPF
-    audible = info.get('audio') and not item.get('mute') and not ramp and item.get('volume', 1.0) > 0
+    audible = info.get('audio') and not item.get('mute') and not ramp and not freeze and item.get('volume', 1.0) > 0
     if audible:
         a = ['[0:a:0]asetpts=PTS-STARTPTS', 'aresample=48000', 'aformat=sample_fmts=fltp:channel_layouts=stereo',
              *_atempo(speed), f"volume={item.get('volume', 1.0)}"]
@@ -293,11 +318,13 @@ def _render_segment(ctx, item, frames, out, threads):
     tmp = out.with_name(f'.{out.stem}.{os.getpid()}.{threading.get_ident()}.mp4')
     try:
         with tempfile.TemporaryDirectory(dir=ctx.dir, prefix='work-') as work:
+            if item.get('stabilize') and not freeze:
+                video = video.replace('[0:v]', f'[0:v]{_stabilizer(ctx, src, item, length, work)},', 1)
             _ffmpeg([*args, *_graph(work, 'seg.txt', [video, a[0] + ',' + ','.join(a[1:])]),
                      '-map', '[v]', '-map', '[a]', '-frames:v', frames, '-r', FPS,
                      *encoders.video_args(ctx.encoder, 'segment-preview' if ctx.quality == 'preview' else 'segment'),
                      '-threads', threads, '-c:a', 'aac', '-b:a', '224k', '-ar', '48000', '-ac', '2',
-                     '-movflags', '+faststart', tmp], cancel_event=ctx.cancel)
+                     '-movflags', '+faststart', tmp], cwd=work, cancel_event=ctx.cancel)
         os.replace(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)
@@ -459,7 +486,7 @@ def _overlay_box(ctx, item, size):
     if layout in ('split-top', 'split-bottom'):
         half = h // 4 * 2
         return 0, 0 if layout == 'split-top' else h - half, w, half, 0
-    border = max(2, round(min(w, h) * .006))
+    border = 0 if item.get('key') else max(2, round(min(w, h) * .006))
     bw = w * (.40 if ctx.portrait else .30)
     aspect = size[1] / size[0]
     bh = bw * aspect
@@ -485,12 +512,26 @@ def _overlay_parts(ctx, n, item, k, base, out):
     kfs = item.get('keyframes') or {}
     chain = [f'[{k}:v]setpts=PTS-STARTPTS', f'fps={FPS}',
              f'scale={bw}:{bh}:force_original_aspect_ratio=increase', f'crop={bw}:{bh}', 'setsar=1']
-    if not meta.get('image'):
-        chain.append(ctx.style['grade'])
+    grade = 'null' if meta.get('image') else ctx.style['grade']
     geometry = _geometry_filter(kfs, bw, bh, position=False)
-    if geometry:
-        chain += ['format=yuv420p', geometry]
-    chain.append('format=yuva420p')
+    key = item.get('key')
+    if key:
+        # The matte comes from the untouched colours; the grade is applied to the picture only.
+        if geometry:
+            chain += ['format=yuv420p', geometry]
+        r, g, b = (int(key['color'][i:i + 2], 16) for i in (1, 3, 5))
+        spill = f",despill=type={'green' if g > b else 'blue'}" if max(g, b) > r else ''
+        head = chain[0] + ',' + ','.join(chain[1:])
+        keyed = [f'{head},format=yuv444p,split[ka{n}][kb{n}]',
+                 f"[ka{n}]chromakey=color=0x{key['color'][1:]}:similarity={key['similarity']}:blend={key['blend']},format=yuva444p,alphaextract[km{n}]",
+                 f'[kb{n}]format=gbrap{spill},format=yuv420p,{grade},format=yuva420p[kc{n}]']
+        chain = [f'[kc{n}][km{n}]alphamerge', 'format=yuva420p']
+    else:
+        keyed = []
+        chain.append(grade)
+        if geometry:
+            chain += ['format=yuv420p', geometry]
+        chain.append('format=yuva420p')
     if border:
         chain.append(f'pad={bw + 2 * border}:{bh + 2 * border}:{border}:{border}:color=white')
     if kfs.get('opacity'):
@@ -503,7 +544,7 @@ def _overlay_parts(ctx, n, item, k, base, out):
         if fade > 0:
             chain.append(f'fade=t=in:st=0:d={fade:.3f}:alpha=1,fade=t=out:st={length - fade:.3f}:d={fade:.3f}:alpha=1')
     chain.append(f'setpts=PTS+{start}/TB')
-    parts = [chain[0] + ',' + ','.join(chain[1:]) + f'[ov{n}]']
+    parts = [*keyed, chain[0] + ',' + ','.join(chain[1:]) + f'[ov{n}]']
     rel = f'(t-{start})'
     px = f"{x}+{ctx.w}*{_keyframe_expr(kfs['x'], rel)}" if kfs.get('x') else str(x)
     py = f"{y}+{ctx.h}*{_keyframe_expr(kfs['y'], rel)}" if kfs.get('y') else str(y)
@@ -626,7 +667,8 @@ def _mix_audio(ctx, work, paths):
     am = ctx.tl['audio_master']
     design = am.get('design')
     acc = None
-    for i in range(len(ctx.items) if not design else 0):
+    offsets = not design and any(it.get('lead') or it.get('tail') for it in ctx.items)
+    for i in range(len(ctx.items) if not design and not offsets else 0):
         k = add_input('-i', paths[i])
         parts.append(f'[{k}:a]{fmt},apad,atrim=end_sample={ctx.frames[i] * SPF},asetpts=N/SR/TB[a{i}]')
         if acc is None:
@@ -680,6 +722,36 @@ def _mix_audio(ctx, work, paths):
             parts.append(chain[0] + ',' + ','.join(chain[1:]) + f'[src{i}]')
             speech.append(f'[src{i}]')
 
+    if offsets:
+        # J/L cuts: every sound boundary moves by the tail of the clip before it minus the lead of the clip after
+        # it. Sound is re-read from the sources, because cached segments end with their picture.
+        n = len(ctx.items)
+        shift = [0.0] * (n + 1)
+        for i in range(1, n):
+            shift[i] = ctx.items[i - 1].get('tail', 0) - ctx.items[i].get('lead', 0)
+        for i, item in enumerate(ctx.items):
+            meta = T.media_info(item['file'])
+            if (not meta.get('audio') or item.get('mute') or item.get('ramp') or item.get('freeze')
+                    or item.get('volume', 1.0) <= 0):
+                continue
+            speed = item.get('speed', 1.0)
+            picture = ctx.starts[i] / FPS
+            start = max(0.0, picture + shift[i], picture - item['in'] / speed)
+            end = min(picture + ctx.frames[i] / FPS + shift[i + 1], picture + (meta['duration'] - item['in']) / speed)
+            length = end - start
+            if length < 0.02:
+                continue
+            k = add_input('-ss', f"{item['in'] + (start - picture) * speed:.4f}", '-t', f'{length * speed:.4f}',
+                          '-i', T.media_path(item['file']))
+            fade_in = ctx.overlaps[i] / FPS or 0.01
+            fade_out = (ctx.overlaps[i + 1] / FPS if i + 1 < n else 0) or 0.01
+            chain = [f'[{k}:a:0]asetpts=PTS-STARTPTS', fmt, *_atempo(speed), 'apad', f'atrim=duration={length:.4f}',
+                     f"volume={item.get('volume', 1.0)}", f'afade=t=in:st=0:d={min(fade_in, length / 2):.4f}',
+                     f'afade=t=out:st={length - min(fade_out, length / 2):.4f}:d={min(fade_out, length / 2):.4f}',
+                     f'adelay={round(start * 1000)}:all=1', 'apad', f'atrim=end_sample={total}']
+            parts.append(chain[0] + ',' + ','.join(chain[1:]) + f'[jl{i}]')
+            speech.append(f'[jl{i}]')
+
     for n, item in enumerate(ctx.tl['tracks']['overlay']):
         if item.get('volume', 0) <= 0 or item.get('mute'):
             continue
@@ -714,6 +786,12 @@ def _mix_audio(ctx, work, paths):
         if am.get('denoise'):
             parts.append(f'{bus}afftdn=nr=12:nf=-35[clean]')
             bus = '[clean]'
+        if am.get('voice'):
+            # Rumble out, noise down, less boom, more presence, softened sibilance, evened level.
+            parts.append(f'{bus}highpass=f=85,afftdn=nr=8:nf=-42,equalizer=f=260:t=q:w=1:g=-2.5,'
+                         'equalizer=f=3200:t=q:w=1:g=3,deesser=i=0.3,'
+                         'acompressor=threshold=0.1:ratio=3:attack=8:release=160:makeup=1.6[voice]')
+            bus = '[voice]'
         master_in.append(bus)
     if music:
         bus = mix(music, '[music]')

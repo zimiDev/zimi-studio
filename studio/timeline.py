@@ -26,9 +26,11 @@ Timeline schema ``zimi.timeline/1`` (all times in seconds):
     }
 
 VideoItem:   id, file, in, out, speed, ramp, fit, reframe, effect, keyframes,
-             transition {type, duration}, volume, mute, origin
+             transition {type, duration}, volume, mute, origin; optional: smooth (interpolated slow
+             motion), stabilize (0-1), freeze (seconds a single frame is held), lead / tail (seconds the
+             sound starts before / runs past the picture: J and L cuts)
 OverlayItem: id, file, in, out, start, layout (full|pip-tr|pip-br|pip-bl|pip-tl|split-top|split-bottom),
-             keyframes, transition, volume (default 0), origin
+             keyframes, transition, volume (default 0), origin; optional: key {color, similarity, blend}
 TextItem:    id, text, start, duration, preset, position (top|center|lower|bottom), origin
 CaptionItem: id, start, end, text, words [{start, end, word}] (absolute), origin
 AudioItem:   id, file, in, out, start, volume, role (music|voiceover|sfx), fade_in, fade_out, origin
@@ -62,6 +64,7 @@ EASINGS = ('linear', 'ease-in', 'ease-out', 'ease-in-out', 'hold')
 ORIGINS = ('user', 'claude', 'stage')
 AUDIO_ROLES = ('music', 'voiceover', 'sfx')
 TEXT_LIMIT = 160
+MAX_OFFSET = 5.0      # seconds of J/L cut
 _LOCKS: dict[str, threading.Lock] = {}
 _LOCKS_GUARD = threading.Lock()
 
@@ -163,7 +166,7 @@ def _range(name, a, b, kinds=('video',)):
     meta = media_info(name, kinds)
     a = _num(a, 'in', 0)
     b = _num(b, 'out', 0)
-    if b - a < 0.1:
+    if b - a < 0.1 - 1e-6:  # 1.2 - 1.1 is just under 0.1 in floating point
         raise OpError('Range must be at least 0.1 s')
     if b > meta['duration'] + 0.05:
         raise OpError(f'Range ends after the source ({meta["duration"]:.2f} s)')
@@ -172,6 +175,8 @@ def _range(name, a, b, kinds=('video',)):
 
 def item_duration(item):
     """Timeline duration of a V1 item after speed (ramps average their endpoints)."""
+    if item.get('freeze'):
+        return round(item['freeze'], 3)
     src = item['out'] - item['in']
     ramp = item.get('ramp')
     speed = (ramp['from'] + ramp['to']) / 2 if ramp else item.get('speed', 1.0)
@@ -306,6 +311,12 @@ def validate(tl):
             raise OpError('Transition longer than half the clip')
         _num(it.get('volume', 1.0), 'volume', 0, 2)
         _validate_keyframes(it.get('keyframes') or {}, item_duration(it))
+        if it.get('freeze') is not None:
+            _num(it['freeze'], 'freeze', 0.1, 30)
+        if it.get('stabilize') is not None:
+            _num(it['stabilize'], 'stabilize', 0, 1)
+        for k in ('lead', 'tail'):
+            _num(it.get(k, 0), k, 0, MAX_OFFSET)
     for it in tracks['overlay']:
         kinds = ('video', 'image')
         if media_info(it['file'], kinds).get('image'):
@@ -315,6 +326,8 @@ def validate(tl):
             _range(it['file'], it['in'], it['out'], kinds)
         _num(it['start'], 'start', 0, MAX_DURATION)
         _choice(it.get('layout', 'full'), 'layout', LAYOUTS)
+        if it.get('key') is not None:
+            _key(it['key'])
         _num(it.get('volume', 0.0), 'volume', 0, 2)
         _validate_keyframes(it.get('keyframes') or {}, it['out'] - it['in'])
     for it in tracks['text']:
@@ -528,6 +541,8 @@ def op_move_clip(tl, op):
 
 def op_split_clip(tl, op):
     i, it = _video(tl, op['id'])
+    if it.get('freeze'):
+        raise OpError('A freeze frame cannot be split; change its duration with freeze_frame')
     at = _num(op['at'], 'at', 0.1, item_duration(it) - 0.1)
     ramp = it.get('ramp')
     if ramp:  # speed changes linearly over the clip's timeline duration
@@ -545,11 +560,89 @@ def op_split_clip(tl, op):
                        if (kept := [k for k in keys if k['t'] <= at])}
     it['out'] = cut
     it['ramp'] = second['ramp'] = None
+    second.pop('lead', None)      # J/L offsets belong to the original outer edges
+    it.pop('tail', None)
     for part in (it, second):
         if (part.get('reframe') or {}).get('path'):
             part['reframe'] = {k: v for k, v in part['reframe'].items() if k != 'path'}
     tl['tracks']['video'].insert(i + 1, second)
     return second['id'], f'Split at {at:.2f}s', {'op': 'split_clip', 'id': it['id'], 'at': at, 'new_id': second['id']}
+
+
+def op_freeze_frame(tl, op):
+    """Hold one frame: split the clip there and insert a silent still, or change an existing hold."""
+    i, it = _video(tl, op['id'])
+    hold = _num(op.get('duration', 1.0), 'duration', 0.1, 30)
+    if it.get('freeze'):
+        it['freeze'] = hold
+        _validate_keyframes(it.get('keyframes') or {}, hold)
+        return it['id'], f'Freeze frame {hold:.2f}s', {'op': 'freeze_frame', 'id': it['id'], 'duration': hold}
+    if 'at' not in op:
+        raise OpError('Give "at": seconds from the clip start')
+    second_id, _, clean = op_split_clip(tl, {'id': it['id'], 'at': op['at']})
+    second = tl['tracks']['video'][i + 1]
+    still = video_item(it['file'], second['in'], round(second['in'] + 0.1, 3), origin=op.get('_origin', 'user'))
+    still.update({k: copy.deepcopy(it.get(k)) for k in ('fit', 'reframe', 'effect')}, freeze=hold, mute=True)
+    tl['tracks']['video'].insert(i + 1, still)
+    return still['id'], f'Freeze frame {hold:.2f}s at {clean["at"]:.2f}s', {
+        'op': 'freeze_frame', 'id': it['id'], 'at': clean['at'], 'duration': hold, 'new_id': still['id'], 'split_id': second_id}
+
+
+def op_set_stabilize(tl, op):
+    _, it = _video(tl, op['id'])
+    if it.get('freeze'):
+        raise OpError('A freeze frame needs no stabilization')
+    strength = _num(op.get('strength', 0.5), 'strength', 0, 1)
+    if strength:
+        it['stabilize'] = strength
+    else:
+        it.pop('stabilize', None)
+    return it['id'], f'Stabilization {strength:.0%}' if strength else 'Stabilization off', {
+        'op': 'set_stabilize', 'id': it['id'], 'strength': strength}
+
+
+def op_set_audio_offset(tl, op):
+    """J cut (lead: sound before picture) and L cut (tail: sound after picture)."""
+    i, it = _video(tl, op['id'])
+    items = tl['tracks']['video']
+    lead, tail = (_num(op.get(k, it.get(k, 0)), k, 0, MAX_OFFSET) for k in ('lead', 'tail'))
+    if lead or tail:
+        meta = media_info(it['file'])
+        if it.get('ramp') or it.get('freeze') or not meta.get('audio'):
+            raise OpError('J/L cuts need a clip with sound and constant speed')
+        speed = it.get('speed', 1.0)
+        if lead and not i or tail and i == len(items) - 1:
+            raise OpError('lead needs a clip before this one; tail needs a clip after it')
+        if lead * speed > it['in'] + 1e-6:
+            raise OpError(f'Only {it["in"] / speed:.2f} s of sound exists before this clip')
+        if tail * speed > meta['duration'] - it['out'] + 1e-6:
+            raise OpError(f'Only {(meta["duration"] - it["out"]) / speed:.2f} s of sound exists after this clip')
+        if lead and lead > item_duration(items[i - 1]) - 0.1 or tail and tail > item_duration(items[i + 1]) - 0.1:
+            raise OpError('The offset is longer than the neighbouring clip')
+    for k, v in (('lead', lead), ('tail', tail)):
+        if v:
+            it[k] = v
+        else:
+            it.pop(k, None)
+    return it['id'], f'Sound leads {lead:.2f}s, trails {tail:.2f}s', {'op': 'set_audio_offset', 'id': it['id'], 'lead': lead, 'tail': tail}
+
+
+def _key(key):
+    if not isinstance(key, dict) or not re.fullmatch(r'#[0-9a-fA-F]{6}', str(key.get('color', ''))):
+        raise OpError('Key colour must look like #00FF00')
+    return {'color': key['color'].upper(), 'similarity': _num(key.get('similarity', 0.12), 'similarity', 0.01, 0.5),
+            'blend': _num(key.get('blend', 0.05), 'blend', 0, 0.5)}
+
+
+def op_set_chroma_key(tl, op):
+    track, _, it = find(tl, op['id'])
+    if track != 'overlay':
+        raise OpError('Chroma key applies to V2 overlays; put the green-screen clip above the background')
+    if op['color'] is None:
+        it.pop('key', None)
+        return it['id'], 'Chroma key off', {'op': 'set_chroma_key', 'id': it['id'], 'color': None}
+    it['key'] = _key({k: op[k] for k in ('color', 'similarity', 'blend') if k in op})
+    return it['id'], f'Chroma key {it["key"]["color"]}', {'op': 'set_chroma_key', 'id': it['id'], **it['key']}
 
 
 def op_delete_item(tl, op):
@@ -560,6 +653,10 @@ def op_delete_item(tl, op):
 
 def op_set_speed(tl, op):
     _, it = _video(tl, op['id'])
+    if it.get('freeze'):
+        raise OpError('A freeze frame has no speed; change its duration with freeze_frame')
+    if 'from' not in op and 'to' not in op and 'speed' not in op and 'smooth' in op:
+        op = {**op, **({'from': it['ramp']['from'], 'to': it['ramp']['to']} if it.get('ramp') else {'speed': it.get('speed', 1.0)})}
     if 'from' in op or 'to' in op:
         it['ramp'] = {'from': _num(op['from'], 'from', 0.25, 4), 'to': _num(op['to'], 'to', 0.25, 4)}
         it['speed'] = 1.0
@@ -570,6 +667,12 @@ def op_set_speed(tl, op):
         it['ramp'] = None
         msg = f'Speed {it["speed"]}×'
         clean = {'op': 'set_speed', 'id': it['id'], 'speed': it['speed']}
+    if 'smooth' in op:
+        it['smooth'] = clean['smooth'] = bool(op['smooth'])
+        msg += ', interpolated' if it['smooth'] else ''
+    if it.get('ramp'):  # ramped sound is muted, so there is nothing to offset
+        it.pop('lead', None)
+        it.pop('tail', None)
     _validate_keyframes(it.get('keyframes') or {}, item_duration(it))
     return it['id'], msg, clean
 
@@ -793,6 +896,8 @@ def op_set_project(tl, op):
         changed['target_lufs'] = tl['audio_master']['target_lufs'] = _num(op['target_lufs'], 'target_lufs', -24, -9)
     if 'denoise' in op:
         changed['denoise'] = tl['audio_master']['denoise'] = bool(op['denoise'])
+    if 'voice' in op:
+        changed['voice'] = tl['audio_master']['voice'] = bool(op['voice'])
     if 'duck' in op:
         changed['duck'] = tl['audio_master']['duck'] = bool(op['duck'])
     if 'sound' in op:
@@ -855,5 +960,7 @@ OPS = {
     'set_effect': op_set_effect, 'set_keyframes': op_set_keyframes, 'set_reframe': op_set_reframe,
     'set_audio': op_set_audio, 'add_text': op_add_text, 'edit_text': op_edit_text, 'set_captions': op_set_captions,
     'add_overlay': op_add_overlay, 'add_audio': op_add_audio, 'set_project': op_set_project, 'set_meta': op_set_meta,
+    'freeze_frame': op_freeze_frame, 'set_stabilize': op_set_stabilize, 'set_audio_offset': op_set_audio_offset,
+    'set_chroma_key': op_set_chroma_key,
     'undo': _undo, 'redo': _redo,
 }

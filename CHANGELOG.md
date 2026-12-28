@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- **Freeze frame** (`freeze_frame`), **smooth slow motion** (`set_speed` with `smooth`), **stabilization** (`set_stabilize`).
+- **J and L cuts** (`set_audio_offset`): sound leads or trails its picture.
+- **Chroma key** for V2 overlays (`set_chroma_key`), with a matte taken before the grade and spill removal.
+- **Voice enhancement** on the speech bus (`set_project` `voice`).
+- **Footage report** (`get_footage_report`): blurry, dark and overexposed spans, and footage repeated between files.
+- **Multicamera sync** (`sync_clips`): offset between two recordings from their sound; weak matches are refused.
+- Inspector controls for the editing tools. Their result is visible in renders, not in the live proxy preview (freeze frames are).
+
 ## 0.4.0 (2026-12-28)
 - **Motion mode:** text-to-motion reels with sound synthesized locally.
 - **Studio view:** watch agent operations live in the browser.

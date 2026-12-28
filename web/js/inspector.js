@@ -121,12 +121,18 @@ function mediaItem(found) {
 
   if (track === 'video') {
     const ramp = item.ramp;
-    out.push(section('Speed',
+    if (item.freeze) out.push(section('Freeze frame',
+      number('Hold (s)', 'freeze', item.freeze, { min: 0.1, max: 30 }, (v) => set({ op: 'freeze_frame', duration: v }))));
+    else out.push(section('Speed',
       ramp ? el('div.row', {},
         number('From ×', 'from', ramp.from, { min: 0.25, max: 4 }, (v) => set({ op: 'set_speed', from: v, to: ramp.to })),
         number('To ×', 'to', ramp.to, { min: 0.25, max: 4 }, (v) => set({ op: 'set_speed', from: ramp.from, to: v })))
         : number('Speed ×', 'speed', item.speed, { min: 0.25, max: 4, step: 0.05 }, (v) => set({ op: 'set_speed', speed: v })),
-      check('Ramp between two speeds', 'ramp', !!ramp, (on_) => set(on_ ? { op: 'set_speed', from: item.speed, to: Math.min(4, item.speed * 1.5) } : { op: 'set_speed', speed: 1 }))));
+      check('Ramp between two speeds', 'ramp', !!ramp, (on_) => set(on_ ? { op: 'set_speed', from: item.speed, to: Math.min(4, item.speed * 1.5) } : { op: 'set_speed', speed: 1 })),
+      check('Smooth slow motion (visible in renders)', 'smooth', item.smooth, (v) => set({ op: 'set_speed', smooth: v })),
+      el('button.btn.small.wide', { type: 'button', dataset: { key: 'freezeat' }, text: 'Freeze frame at playhead', onclick: () => set({ op: 'freeze_frame', at: round(clamp(state.playhead - start, 0.1, itemDuration(item) - 0.1)), duration: 1 }) })));
+    if (!item.freeze) out.push(section('Stabilize',
+      number('Strength 0–1 (visible in renders)', 'stabilize', item.stabilize || 0, { min: 0, max: 1, step: 0.05 }, (v) => set({ op: 'set_stabilize', strength: v }))));
 
     const transitions = (presets.transitions || [{ id: 'cut', label: 'cut' }]).map((t) => [t.id, t.label]);
     const effects = (presets.effects || [{ id: 'none', label: 'None' }]).map((t) => [t.id, t.label]);
@@ -145,11 +151,22 @@ function mediaItem(found) {
       focusBox(item)));
   } else if (track === 'overlay') {
     out.push(section('Overlay', el('p.hint', { text: `Layout: ${item.layout}` })));
+    const key = item.key;
+    const setKey = (patch) => set({ op: 'set_chroma_key', ...(key || { color: '#00FF00', similarity: 0.12, blend: 0.05 }), ...patch });
+    out.push(section('Chroma key',
+      check('Remove a background colour (visible in renders)', 'key', !!key, (on_) => (on_ ? setKey({}) : set({ op: 'set_chroma_key', color: null }))),
+      key ? el('label.field', {}, el('span', { text: 'Screen colour' }), el('input', { type: 'color', value: key.color.toLowerCase(), dataset: { key: 'keycolor' }, onchange: (e) => setKey({ color: e.target.value }) })) : null,
+      key ? el('div.row', {},
+        number('Similarity', 'keysim', key.similarity, { min: 0.01, max: 0.5, step: 0.01 }, (v) => setKey({ similarity: v })),
+        number('Soft edge', 'keyblend', key.blend, { min: 0, max: 0.5, step: 0.01 }, (v) => setKey({ blend: v }))) : null));
   }
   if (track !== 'audio') out.push(keyframes(item, track, start));
   out.push(section('Audio',
     number('Volume', 'volume', item.volume ?? 1, { min: 0, max: 2, step: 0.05 }, (v) => set({ op: 'set_audio', volume: v })),
-    check('Muted', 'mute', item.mute, (v) => set({ op: 'set_audio', mute: v }))));
+    check('Muted', 'mute', item.mute, (v) => set({ op: 'set_audio', mute: v })),
+    track === 'video' && !item.ramp && !item.freeze ? el('div.row', {},
+      number('Sound leads (s, J cut)', 'lead', item.lead || 0, { min: 0, max: 5 }, (v) => set({ op: 'set_audio_offset', lead: v })),
+      number('Sound trails (s, L cut)', 'tail', item.tail || 0, { min: 0, max: 5 }, (v) => set({ op: 'set_audio_offset', tail: v }))) : null));
   return out;
 }
 
@@ -194,6 +211,7 @@ function project(tl) {
     section('Master audio',
       number('Loudness target (LUFS)', 'lufs', am.target_lufs, { min: -24, max: -9, step: 0.5 }, (v) => set({ target_lufs: v })),
       check('Noise reduction', 'denoise', am.denoise, (v) => set({ denoise: v })),
+      check('Voice enhancement', 'voice', am.voice, (v) => set({ voice: v })),
       check('Duck music under speech', 'duck', am.duck, (v) => set({ duck: v }))),
     section('Publishing copy',
       textField('Hook', 'hook', m.hook, (v) => meta({ hook: v })),
