@@ -123,7 +123,11 @@ class EditingToolsTest(unittest.TestCase):
             return sum(diff(a, b) for a, b in zip(f, f[1:]))
         before = shake(self.render())
         self.op('set_stabilize', id=clip, strength=0.8)
-        self.assertLess(shake(self.render()), before * 0.5)
+        after = shake(self.render())
+        events = [json.loads(x) for x in (e.job_dir(self.job) / 'events.jsonl').read_text().splitlines()]
+        fallback = [x['message'] for x in events if x['action'] == 'stabilize.fallback']
+        self.assertEqual(fallback, [])
+        self.assertLess(after, before * 0.5)
         tl, _ = self.op('set_stabilize', id=clip, strength=0)
         self.assertNotIn('stabilize', tl['tracks']['video'][0])
 

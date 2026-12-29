@@ -263,6 +263,8 @@ def _stabilizer(ctx, src, item, length, work):
     except RuntimeError as ex:
         if isinstance(ex, Cancelled):
             raise
+        ctx.event('visual', 'stabilize.fallback', target=item['id'],
+                  message='Precise stabilization failed, using the simpler one: ' + ' '.join(str(ex).split())[-200:])
         reach = 16 * max(1, round(4 * strength))
         return f'deshake=rx={reach}:ry={reach}:edge=mirror'
 
