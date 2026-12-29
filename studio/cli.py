@@ -1,4 +1,4 @@
-"""``zimi`` command line: the same job pipeline the web UI and the MCP server use.
+"""``vidrok`` command line: the same job pipeline the web UI and the MCP server use.
 
 No Claude involved: ``motion`` and ``assemble`` are the deterministic local modes.
 """
@@ -20,7 +20,7 @@ from .catalog import list_styles
 
 
 def parser():
-    p = argparse.ArgumentParser(prog='zimi', description='ZIMI Studio: local video editor (Python + FFmpeg).')
+    p = argparse.ArgumentParser(prog='vidrok', description='VIDROK: local video editor (Python + FFmpeg).')
     sub = p.add_subparsers(dest='cmd', required=True, metavar='command')
 
     def quality(a):
@@ -131,7 +131,7 @@ def main(argv=None):
                 'language': args.language, 'quality': args.quality, 'transcribe': True}))  # local only
         elif args.cmd in ('render', 'status'):
             if not re.fullmatch(r'[a-f0-9]{12}', args.job) or not (e.PROJECTS / args.job).is_dir():
-                raise runner.RunnerError('No such project; see "zimi projects"')
+                raise runner.RunnerError('No such project; see "vidrok projects"')
             if args.cmd == 'status':
                 print(json.dumps(runner.report(args.job), indent=2, ensure_ascii=False))
             else:

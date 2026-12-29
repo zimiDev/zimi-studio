@@ -14,6 +14,8 @@ import signal
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from . import analysis
 from . import autoedit
@@ -73,21 +75,37 @@ class Worker:
 
     # ------------------------------------------------------------------ stages
 
+    @staticmethod
+    def videos(request):
+        return [f for f in request.get('files') or [] if Path(f).suffix.lower() in e.VIDEO_EXT]
+
     def analyze(self, request):
         if self.done('analyze'):
             return
-        files = request.get('files') or []
+        files = self.videos(request)
         if request['mode'] in ('render', 'plan', 'motion') or not files:
             self.end('analyze', 'skipped', reason='not needed for this mode')
             return
         self.begin('analyze')
-        for i, name in enumerate(files):
-            self.check()
-            self.event('research', 'analysis.started', file=name, progress=int(i / len(files) * 100),
+        finished = []
+
+        def measure(name):
+            if self.cancel.is_set():
+                return
+            self.event('research', 'analysis.started', file=name, progress=int(len(finished) / len(files) * 100),
                        message=f'Analyzing {name}')
             info = analysis.analyze(name)
-            self.event('research', 'analysis.finished', file=name, progress=int((i + 1) / len(files) * 100),
+            finished.append(name)
+            self.event('research', 'analysis.finished', file=name, progress=int(len(finished) / len(files) * 100),
                        message=f'{info["duration"]:.1f} s, {len(info["scenes"])} scene changes, {len(info["silences"])} silences')
+        # FFmpeg decodes with several threads itself, so only a few files run side by side.
+        with ThreadPoolExecutor(max_workers=max(1, min(3, (os.cpu_count() or 2) // 2, len(files)))) as pool:
+            try:
+                for _ in pool.map(measure, files):
+                    self.check()
+            except BaseException:
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise
         if request['mode'] == 'auto':
             self.transcripts = self.transcribe(request)
         self.end('analyze')
@@ -95,7 +113,7 @@ class Worker:
     def transcribe(self, request):
         """{file: transcript}. Missing files mean no subtitles for them; never invented."""
         out = {}
-        files = request.get('files') or []
+        files = self.videos(request)
         if not request.get('transcribe', True):
             self.event('captions', 'transcribe.skipped', message='Transcription was not requested')
             return out

@@ -7,6 +7,9 @@ import { itemNode, junctionNode, laneFor, xOf } from './timeline.js';
 import { showReticle, typeOverlay, setPlaying } from './preview.js';
 
 export const COLORS = { director: '#68e0c6', research: '#90beff', trend: '#eab67f', scriptwriter: '#cd9bff', storyboard: '#f9a4c2', editor: '#80c6ff', visual: '#c6e796', motion: '#f1c46b', colorist: '#f5a08b', audio: '#a4dfd6', captions: '#e7d59a', qa: '#b4c3ff', renderer: '#71c4f7', copywriter: '#ffb3d9', brand: '#d0c4ff', operator: '#ffffff' };
+/** What each agent does, in the words of a video team. Ids stay short in files and events. */
+export const TITLES = { director: 'Creative Director', research: 'Footage Analyst', trend: 'Research Agent', scriptwriter: 'Scriptwriter', storyboard: 'Storyboard Artist', editor: 'Video Editor', visual: 'Framing and B-roll', motion: 'Motion Graphics Designer', colorist: 'Colorist', audio: 'Sound Engineer', captions: 'Caption Specialist', copywriter: 'Social Media Strategist', brand: 'Brand Manager', qa: 'Quality Assurance', renderer: 'Render Engineer', operator: 'You' };
+export const titleOf = (name) => TITLES[name] || name;
 const ORIGIN_LABEL = { claude: 'CLAUDE', stage: 'STAGE', user: 'YOU', system: 'SYSTEM' };
 const TERMINAL_OK = new Set(['complete', 'job.complete']);
 const TERMINAL_BAD = new Set(['failed', 'job.failed', 'cancelled', 'job.cancelled', 'job.interrupted']);
@@ -88,23 +91,23 @@ function drawRoster() {
     const open = new Set([...$('agentList').querySelectorAll('details[open]')].map((d) => d.dataset.name));
     $('agentList').replaceChildren(...seen.map((a) => {
       const card = el(`li.agent.${a.state}`, { dataset: { name: a.name } },
-        el('div.agent-head', {}, el('i.dot'), el('b', { text: a.name === 'operator' ? 'operator (you)' : a.name }), badge(a.origin), el('span.st', { text: a.state })),
+        el('div.agent-head', {}, el('i.dot'), el('b', { text: titleOf(a.name) }), badge(a.origin), el('span.st', { text: a.state })),
         el('p.doing', { text: a.action }),
         el('details', { dataset: { name: a.name }, open: open.has(a.name) }, el('summary', { text: `History (${a.history.length})` }),
           el('ul', {}, a.history.map((h) => el('li', { text: h.text })))));
       card.style.setProperty('--agent', a.color);
       return card;
     }));
-    if (!seen.length) $('agentList').append(el('li.empty', {}, el('b', { text: 'No activity in this project yet' }), el('p', { text: 'Run Assemble, edit the timeline, or drive the project from Claude Code. Only recorded events show up here.' })));
+    if (!seen.length) $('agentList').append(el('li.empty', {}, el('b', { text: 'No activity in this project yet' }), el('p', { text: 'Make a video, edit the timeline, or drive the project from Claude Code. Only recorded events show up here.' })));
     const idle = Object.keys(COLORS).filter((n) => n !== 'operator' && !agents.has(n));
     $('idleSummary').textContent = `Idle roster (${idle.length})`;
     $('idleList').replaceChildren(...idle.map((n) => {
-      const li = el('li', {}, el('i.dot'), el('span', { text: n }), el('small', { text: 'idle' }));
+      const li = el('li', {}, el('i.dot'), el('span', { text: titleOf(n) }), el('small', { text: 'idle' }));
       li.style.setProperty('--agent', COLORS[n]);
       return li;
     }));
     $('presence').replaceChildren(...seen.filter((a) => a.state === 'working').slice(0, 6).map((a) => {
-      const chip = el('span.who', { title: `${a.name} (${badgeText(a.origin)}): ${a.action}`, text: a.name.slice(0, 2) });
+      const chip = el('span.who', { title: `${titleOf(a.name)} (${badgeText(a.origin)}): ${a.action}`, text: a.name.slice(0, 2) });
       chip.style.setProperty('--agent', a.color);
       chip.classList.add(`o-${a.origin}`);
       return chip;

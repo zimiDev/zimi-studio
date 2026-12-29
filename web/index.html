@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>ZIMI Studio</title>
+<title>VIDROK</title>
+<meta name="theme-color" content="#0a0c11">
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/layout.css">
 <link rel="stylesheet" href="/css/timeline.css">
 <link rel="stylesheet" href="/css/panels.css">
 <link rel="stylesheet" href="/css/studio.css">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
 </head>
 <body data-tab="preview">
 <header class="topbar">
-  <div class="brandmark" aria-label="ZIMI Studio"><span class="glyph" aria-hidden="true"><i></i><i></i><i></i></span><span class="word">ZIMI<b>Studio</b></span></div>
+  <div class="brandmark" aria-label="VIDROK"><img class="glyph" src="/img/mark.svg" alt=""><span class="word">VIDROK</span></div>
   <div class="project">
     <label class="sr" for="jobSelect">Project</label>
     <select id="jobSelect"><option value="">No project open</option></select>
@@ -38,7 +39,7 @@
   <aside id="libraryPanel" class="panel library" aria-label="Library">
     <div class="tabs" role="tablist" aria-label="Library sections">
       <button role="tab" data-lib="media" aria-selected="true">Media</button>
-      <button role="tab" data-lib="assemble" aria-selected="false">Assemble</button>
+      <button role="tab" data-lib="assemble" aria-selected="false">Create</button>
       <button role="tab" data-lib="motion" aria-selected="false">Motion</button>
       <button role="tab" data-lib="brand" aria-selected="false">Brand</button>
       <button role="tab" data-lib="trends" aria-selected="false">Trends</button>
@@ -49,7 +50,8 @@
         <b>Add footage</b><span>Drop or browse. Video to 1 GB, audio and images to 50 MB.</span>
       </label>
       <progress id="uploadProgress" max="1" value="0" hidden></progress>
-      <div class="binbar"><span id="binCount">Media bin</span><button id="newProjectBtn" class="btn small" disabled>New project from selection</button></div>
+      <div class="binbar"><span id="binCount">Media bin</span></div>
+      <div class="startbar"><button id="makeBtn" class="btn primary" type="button" disabled>Make my video</button><button id="newProjectBtn" class="btn" type="button" disabled title="Put the selected files on an empty timeline and edit by hand">Edit by hand</button></div>
       <ul id="mediaList" class="media-list"></ul>
     </div>
     <div class="tabbody" data-libbody="assemble" hidden>
@@ -64,21 +66,23 @@
           <p><b>Not sent:</b> video, audio or image files.</p>
           <label class="check"><input type="checkbox" id="consentCheck"> I consent to send this for this job</label>
         </div>
-        <label class="field"><span>Brief</span><textarea id="briefInput" rows="3" maxlength="2000" placeholder="Assemble this for Instagram. Lead with the result."></textarea></label>
-        <label class="field"><span>Style</span><select id="styleSelect"><option value="auto">Auto (pick from brief and footage)</option></select></label>
-        <p id="styleNote" class="hint"></p>
-        <div class="field"><span id="formatLabel">Format</span><div class="segmented" id="formatSeg" role="radiogroup" aria-labelledby="formatLabel"></div></div>
+        <label class="field"><span>What should the video be?</span><textarea id="briefInput" rows="3" maxlength="2000" placeholder="A 30 second Reel about our new coffee. Start with the best moment."></textarea></label>
+        <div class="field"><span id="formatLabel">Where will you post it?</span><div class="segmented" id="formatSeg" role="radiogroup" aria-labelledby="formatLabel"></div></div>
         <div class="row">
           <label class="field"><span>Target length (s)</span><input id="durationInput" type="number" min="3" max="600" value="30"></label>
           <label class="field"><span>Language</span><select id="languageSelect"><option value="auto">Auto</option><option value="uz">O‘zbekcha</option><option value="en">English</option><option value="ru">Русский</option></select></label>
         </div>
+        <label class="check"><input type="checkbox" id="transcribeCheck"> Subtitles from speech</label>
+        <p id="transcribeReason" class="hint"></p>
+        <details class="fold" id="moreOptions"><summary>More options</summary><div class="form">
+        <label class="field"><span>Style</span><select id="styleSelect"><option value="auto">Auto (pick from brief and footage)</option></select></label>
+        <p id="styleNote" class="hint"></p>
         <div class="row">
           <label class="field"><span>Pace</span><select id="paceSelect"><option value="">Style default</option><option value="calm">Calm</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
-          <label class="field"><span>Render</span><select id="qualitySelect"><option value="preview">Preview</option><option value="full">Full quality</option></select></label>
+          <label class="field"><span>Render</span><select id="qualitySelect"><option value="full">Full quality</option><option value="preview">Quick preview (half size)</option></select></label>
         </div>
-        <label class="check"><input type="checkbox" id="transcribeCheck"> Transcribe speech locally</label>
-        <p id="transcribeReason" class="hint"></p>
         <fieldset id="trendPick" class="trendpick" hidden><legend>Trend notes to consider</legend></fieldset>
+        </div></details>
         <button id="assembleBtn" type="submit" class="btn primary wide">Assemble</button>
         <p id="assembleError" class="error" role="alert"></p>
       </form>
@@ -109,7 +113,7 @@
           <form id="brandForm" class="form">
             <label class="field"><span>Name</span><input id="brandName" required maxlength="80"></label>
             <div class="swatches">
-              <label>Primary<input type="color" id="brandPrimary" value="#d4f25a"></label>
+              <label>Primary<input type="color" id="brandPrimary" value="#30f0d1"></label>
               <label>Second<input type="color" id="brandSecondary" value="#8f9bff"></label>
               <label>Text<input type="color" id="brandText" value="#ffffff"></label>
               <label>Backdrop<input type="color" id="brandBackground" value="#101114"></label>
@@ -182,7 +186,7 @@
         <img id="frameImage" class="layer" alt="Accurate rendered frame" hidden>
         <div id="guides" class="layer guides" hidden><i class="g-top"><b>Top UI</b></i><i class="g-right"><b>Actions</b></i><i class="g-bottom"><b>Caption and account</b></i></div>
         <div id="reticle" class="reticle" hidden></div>
-        <div id="stageEmpty" class="stage-empty"><b>Start with footage</b><span>Add footage to the media bin, select it, then create a project or assemble.</span></div>
+        <div id="stageEmpty" class="stage-empty"><b>Start with footage</b><span>Drop your videos anywhere on this page. Then choose "Make my video".</span></div>
       </div>
     </div>
     <div id="outputsBar" class="outputs" hidden></div>
@@ -211,6 +215,7 @@
     <div class="tabbody" data-sidebody="agents">
       <div class="legend"><span class="badge o-claude">CLAUDE</span> real agent <span class="badge o-stage">STAGE</span> local pipeline <span class="badge o-user">YOU</span></div>
       <div id="stageProgress" class="stageprog" hidden><div><span class="badge o-stage">STAGE</span><span id="stageText"></span><b id="stagePct"></b></div><progress id="stageBar" max="100" value="0"></progress></div>
+      <section id="queueBox" class="queue" hidden aria-label="Render queue"><h3>Render queue</h3><ol id="queueList"></ol></section>
       <ul id="agentList" class="agents"></ul>
       <details class="fold" id="idleFold"><summary id="idleSummary">Idle roster</summary><ul id="idleList" class="roster"></ul></details>
     </div>
@@ -263,7 +268,7 @@
           <div id="snapline" class="snapline" hidden></div>
         </div>
       </div>
-      <div id="tlEmpty" class="tl-empty">No clips yet. Create a project from your media, or run Assemble.</div>
+      <div id="tlEmpty" class="tl-empty">No clips yet. Add footage, then choose "Make my video".</div>
     </div>
   </section>
 </main>

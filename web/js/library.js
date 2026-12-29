@@ -102,6 +102,7 @@ function selectionChanged() {
   const n = state.picked.size;
   $('binCount').textContent = `${state.media.length} file${state.media.length === 1 ? '' : 's'}${n ? ` · ${n} selected` : ''}`;
   $('newProjectBtn').disabled = !n;
+  $('makeBtn').disabled = !n;
   $('assembleSelection').textContent = n ? `Using ${n} selected file${n === 1 ? '' : 's'}: ${[...state.picked].join(', ')}` : 'Select footage in the Media tab first.';
   assembleState();
   emit('picked');
@@ -111,12 +112,13 @@ function selectionChanged() {
 
 const mode = () => $('assembleForm').querySelector('input[name="mode"]:checked').value;
 let format = '9:16';
+const PLACES = { '9:16': 'Reels, TikTok, Shorts', '16:9': 'YouTube', '1:1': 'Square', '4:5': 'Feed' };
 
 function assembleState() {
   const claude = mode() === 'claude';
   $('consentBox').hidden = !claude;
   $('assembleBtn').disabled = !state.picked.size || !state.caps?.render || (claude && !$('consentCheck').checked);
-  $('assembleBtn').textContent = claude ? 'Assemble with Claude agents' : 'Assemble locally';
+  $('assembleBtn').textContent = claude ? 'Make my video with Claude agents' : 'Make my video';
   if (state.caps && !state.caps.render) $('assembleError').textContent = 'Rendering is not available yet in this install.';
 }
 
@@ -124,17 +126,17 @@ function setupAssemble() {
   const caps = state.caps;
   const claudeRadio = $('assembleForm').querySelector('input[value="claude"]');
   claudeRadio.disabled = !caps.claude;
-  $('claudeReason').textContent = caps.claude ? 'Real Claude Code agents plan and edit. Needs your consent.' : 'Unavailable: Claude Code CLI not found on this computer.';
+  $('claudeReason').textContent = caps.claude ? 'Real Claude Code agents plan and edit. Needs your consent.' : caps.claude_status === 'signed-out' ? 'Claude Code is installed but not signed in. Run "claude" in a terminal, sign in, then reload.' : 'Unavailable: Claude Code CLI not found on this computer.';
   $('transcribeCheck').disabled = !caps.whisper;
   // Subtitles and sentence-safe cuts need a transcript, so default to on whenever it is possible.
   $('transcribeCheck').checked = !!caps.whisper;
   $('transcribeReason').textContent = caps.whisper ? 'Uses faster-whisper on this computer.'
     : caps.whisper_checked ? 'Unavailable: faster-whisper is not installed (see requirements-optional.txt).' : 'Unavailable: the analysis module is not ready.';
   for (const s of state.styles) $('styleSelect').append(el('option', { value: s.id, text: `${s.name} · ${s.family}` }));
-  $('formatSeg').replaceChildren(...Object.keys(caps.formats).map((f) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(f === format), text: f, onclick: (e) => {
+  $('formatSeg').replaceChildren(...Object.keys(caps.formats).map((f) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(f === format), title: f, onclick: (e) => {
     format = f;
     for (const b of $('formatSeg').children) b.setAttribute('aria-checked', String(b === e.currentTarget));
-  } })));
+  } }, PLACES[f] || f, el('small', { text: f }))));
   $('styleSelect').addEventListener('change', () => { $('styleNote').textContent = state.styles.find((s) => s.id === $('styleSelect').value)?.direction || ''; });
   $('assembleForm').addEventListener('change', assembleState);
   $('assembleForm').addEventListener('submit', async (event) => {
@@ -149,6 +151,7 @@ function setupAssemble() {
         trend_ids: [...$('trendPick').querySelectorAll('input:checked')].map((x) => x.value),
       });
       $('consentCheck').checked = false;
+      if (result.queued) toast(`Added to the render queue, position ${result.queued}`);
       await openJob(result.job);
       emit('showagents');
     } catch (error) { $('assembleError').textContent = error.message; }
@@ -300,14 +303,19 @@ export function showSection(name) {
 export function init(open) {
   openJob = open;
   $('uploadInput').addEventListener('change', (e) => { upload([...e.target.files]); e.target.value = ''; });
-  const zone = $('dropzone');
-  for (const type of ['dragenter', 'dragover']) zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.add('over'); });
-  for (const type of ['dragleave', 'drop']) zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.remove('over'); });
-  zone.addEventListener('drop', (e) => upload([...e.dataTransfer.files]));
-  addEventListener('dragover', (e) => e.preventDefault());
-  addEventListener('drop', (e) => e.preventDefault());
+  // Files can be dropped anywhere, not only on the small box.
+  const carriesFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragover', (e) => { e.preventDefault(); if (carriesFiles(e)) document.body.classList.add('dropping'); });
+  addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  addEventListener('drop', (e) => {
+    e.preventDefault();
+    document.body.classList.remove('dropping');
+    const files = [...(e.dataTransfer?.files || [])];
+    if (files.length) { showSection('media'); upload(files); }
+  });
   for (const tab of $('libraryPanel').querySelectorAll('[data-lib]')) tab.addEventListener('click', () => showSection(tab.dataset.lib));
   $('newProjectBtn').addEventListener('click', newProject);
+  $('makeBtn').addEventListener('click', () => { showSection('assemble'); $('briefInput').focus(); });
   setupAssemble();
   setupBrand();
   setupTrends();

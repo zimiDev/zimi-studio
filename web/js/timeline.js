@@ -108,7 +108,7 @@ export function paint() {
     if (node.classList.contains('wavecell')) {
       const measured = state.renderedWaves.get(item.id);
       if (measured && measured.length) {
-        drawWave(ctx, measured, 1, width, height, 0, measured.length, '#d4f25a');
+        drawWave(ctx, measured, 1, width, height, 0, measured.length, '#30f0d1');
         node.classList.add('rendered');
       } else {
         const w = waveform(item.file, paint);

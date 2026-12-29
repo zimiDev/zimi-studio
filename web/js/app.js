@@ -24,23 +24,24 @@ function chips() {
   $('engineChips').replaceChildren(
     chip(c.render ? (gpu ? `GPU ${gpu.toUpperCase()}` : 'CPU render') : 'Render unavailable', c.render, c.render ? 'Encoder detected with a real test encode' : 'Render module not available'),
     chip(c.whisper ? 'Whisper' : 'No Whisper', c.whisper, c.whisper ? 'Local transcription available' : 'faster-whisper is not installed'),
-    chip(c.claude ? 'Claude ready' : 'Claude off', c.claude, c.claude ? 'Claude Code CLI found. Nothing is sent without consent.' : 'Claude Code CLI not found'),
+    chip(c.claude ? 'Claude ready' : c.claude_status === 'signed-out' ? 'Claude: sign in' : 'Claude off', c.claude, c.claude ? 'Claude Code is signed in. Nothing is sent without consent.' : c.claude_status === 'signed-out' ? 'Claude Code is installed but not signed in' : 'Claude Code CLI not found'),
   );
 }
 
 function actions() {
   const d = state.detail;
   const running = !!d?.running;
+  const queued = d?.queued || 0;
   const hasClips = !!state.tl?.tracks.video.length;
   const locked = !!lockReason();
   $('undoBtn').disabled = !state.tl || locked;
   $('redoBtn').disabled = !state.tl || locked;
-  $('renderBtn').disabled = !hasClips || running || !state.caps?.render || state.replaying;
+  $('renderBtn').disabled = !hasClips || running || !!queued || !state.caps?.render || state.replaying;
   $('exportBtn').disabled = $('renderBtn').disabled;
-  $('stopBtn').hidden = !running;
+  $('stopBtn').hidden = !running && !queued;
   $('resumeBtn').hidden = !(d?.resumable && !running);
   const pill = $('jobState');
-  const status = running ? `${d.mode === 'render' ? 'rendering' : d.mode === 'claude' ? 'claude running' : 'assembling'}` : d?.state?.status;
+  const status = running ? `${d.mode === 'render' ? 'rendering' : d.mode === 'claude' ? 'claude running' : 'assembling'}` : queued ? `queued #${queued}` : d?.state?.status;
   pill.hidden = !status || status === 'created';
   pill.textContent = status || '';
   pill.dataset.status = running ? 'running' : status || '';
@@ -73,20 +74,38 @@ async function refreshDetail() {
   const detail = await api(`/api/jobs/${job}`);
   if (job !== state.job) return;
   const was = state.detail?.running;
+  const waited = state.detail?.queued;
   state.detail = detail;
   actions();
   outputs();
-  if (was !== detail.running) { emit('detail'); timeline.render(); refreshJobs(); }
+  if (was !== detail.running || waited !== detail.queued) { emit('detail'); timeline.render(); refreshJobs(); }
   if (was && !detail.running) {
     agents.closeHistory(false);
     if (detail.has_timeline && (!state.tl || state.tl.version !== detail.version)) setTimeline(await api(`/api/timeline/${job}`));
   }
   clearTimeout(detailTimer);
-  if (detail.running) detailTimer = setTimeout(() => refreshDetail().catch(() => {}), 1500);
+  if (detail.running || detail.queued) detailTimer = setTimeout(() => refreshDetail().catch(() => {}), 1500);
+}
+
+/** Every waiting or running job, whichever project is open. */
+let queueTimer = 0;
+function drawQueue(jobs, active, queue) {
+  const rows = [active, ...queue].filter(Boolean);
+  $('queueBox').hidden = !queue.length;
+  $('queueList').replaceChildren(...rows.map((id, i) => {
+    const title = jobs.find((j) => j.job === id)?.title || id;
+    return el('li', { dataset: { now: String(id === active) } },
+      el('button', { type: 'button', text: title, title: 'Open this project', onclick: () => openJob(id).catch(fail) }),
+      el('span', { text: id === active ? 'working' : `next #${active ? i : i + 1}` }),
+      el('button.btn.small.ghost', { type: 'button', text: 'Cancel', 'aria-label': `Cancel ${title}`, onclick: () => post('/api/cancel', { job: id }).then(refreshJobs).then(refreshDetail).catch(fail) }));
+  }));
+  clearTimeout(queueTimer);
+  if (queue.length) queueTimer = setTimeout(() => refreshJobs().catch(() => {}), 2000);
 }
 
 async function refreshJobs() {
-  const { jobs } = await api('/api/jobs');
+  const { jobs, active, queue } = await api('/api/jobs');
+  drawQueue(jobs, active, queue);
   $('jobSelect').replaceChildren(el('option', { value: '', text: 'No project open' }), ...jobs.map((j) => el('option', {
     value: j.job, selected: j.job === state.job,
     text: `${j.title} · ${j.format || ''} · ${j.job.slice(0, 6)}${j.running ? ' · running' : ''}`,
@@ -119,13 +138,13 @@ export async function openJob(job) {
   outputs();
   emit('opened');
   await refreshJobs();
-  if (detail.running) refreshDetail();
+  if (detail.running || detail.queued) refreshDetail();
 }
 
 async function render(quality) {
   try {
-    await post(`/api/render/${state.job}`, { quality, encoder: 'auto' });
-    toast(`${quality === 'full' ? 'Export' : 'Preview render'} started`);
+    const { queued } = await post(`/api/render/${state.job}`, { quality, encoder: 'auto' });
+    toast(`${quality === 'full' ? 'Export' : 'Preview render'} ${queued ? `queued, position ${queued}` : 'started'}`);
     stream.wake();
     showSide('agents');
     await refreshDetail();
@@ -231,6 +250,7 @@ async function boot() {
   const { jobs, active } = await api('/api/jobs');
   const initial = jobs.find((j) => j.job === wanted)?.job || active;
   if (initial) await openJob(initial);
+  else if (narrow()) showMobile('media');
   actions();
   document.body.dataset.ready = 'true';
 }

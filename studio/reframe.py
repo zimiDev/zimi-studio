@@ -71,33 +71,40 @@ def _columns(frame, prev):
     return [min(999, round(c * 999 / GH)) for c in cols]
 
 
+def _cache(name):
+    return e.CACHE / f'{analysis.media_key(name)}.subject.json'
+
+
+def store(name, stream):
+    """Measure and cache the subject track from raw 96x54 RGB frames read from ``stream``."""
+    columns, prev = [], None
+    while len(frame := stream.read(GW * GH * 3)) == GW * GH * 3:
+        columns.append(_columns(frame, prev or frame))
+        prev = frame
+    data = {'version': VERSION, 'step': 1 / FPS, 'columns': columns}
+    analysis._write_cache(_cache(name), data)
+    return data
+
+
 def track(name):
-    """{'step', 'columns': [[96 ints] per sample]} for one video (cached)."""
-    cache = e.CACHE / f'{analysis.media_key(name)}.subject.json'
+    """{'step', 'columns': [[96 ints] per sample]} for one video (cached; normally filled by ``analyze``)."""
+    cache = _cache(name)
     data = analysis._read_cache(cache)
     if data and data.get('version') == VERSION:
         return data
-    size = GW * GH * 3
     proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-i', str(e.source(name)), '-an', '-sn', '-vf',
                              f'fps={FPS},scale={GW}:{GH}:flags=area,format=rgb24', '-f', 'rawvideo', 'pipe:1'],
                             stdout=subprocess.PIPE)
-    columns, prev = [], None
     try:
-        while True:
-            frame = proc.stdout.read(size)
-            if len(frame) < size:
-                break
-            columns.append(_columns(frame, prev or frame))
-            prev = frame
+        data = store(name, proc.stdout)
         if proc.wait():
+            cache.unlink(missing_ok=True)
             raise RuntimeError('FFmpeg subject analysis failed')
     finally:
         proc.stdout.close()
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-    data = {'version': VERSION, 'step': 1 / FPS, 'columns': columns}
-    analysis._write_cache(cache, data)
     return data
 
 

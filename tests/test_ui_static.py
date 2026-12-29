@@ -94,6 +94,8 @@ class UiStatic(unittest.TestCase):
     def test_offline_and_csp_friendly(self):
         for path in [p for p in WEB.rglob('*') if p.is_file()]:
             text = path.read_text(encoding='utf-8')
+            if path.suffix == '.svg':       # the XML namespace is an identifier, never fetched
+                text = text.replace('xmlns="http://www.w3.org/2000/svg"', '')
             # No remote hosts anywhere. A scheme test such as /^https?:/ carries no host.
             self.assertEqual(re.findall(r'(?:https?:|wss?:)//[^\s\'")]+', text), [], path.name)
             self.assertNotRegex(text, r"""(?:url\(|src=|href=|@import)\s*['"]?//""", path.name)

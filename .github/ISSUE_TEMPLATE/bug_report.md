@@ -14,7 +14,7 @@ labels: bug
 - OS:
 - `python3 --version`:
 - `ffmpeg -version` (first line):
-- ZIMI Studio version:
+- VIDROK version:
 - Mode (web UI, `./zimi`, or Claude Code):
 
 **Logs** (for example `projects/<job>/worker.log`)

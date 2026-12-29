@@ -1,17 +1,80 @@
 name: test
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: test-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Install FFmpeg and fonts
         run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation2
-      - name: Unit and integration tests
+      - name: Unit, integration, rendering and security tests
         run: python -m unittest discover -s tests -v
+      - name: Security check
+        run: python scripts/security_check.py
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg and fonts
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation2
+      - name: Desktop, tablet and mobile end-to-end test in Chrome
+        run: python3 tests/browser_e2e.py --shots shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, run, render and check isolation
+        run: |
+          mkdir -p input output projects library/brands library/templates library/trends
+          chmod -R a+rwX input output projects library   # the container user is always 1000, the CI user is not
+          scripts/docker_check.sh
+  real-footage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg, fonts and faster-whisper
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation2
+          python -m pip install -r requirements-optional.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small-1
+      - name: Edit real public-domain footage into a finished 1080x1920 video
+        run: |
+          git worktree add ../baseline 51f78d7
+          python scripts/real_footage_test.py --allow-network --baseline ../baseline --out real-footage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-footage-video
+          path: real-footage

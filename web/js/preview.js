@@ -150,7 +150,7 @@ function drawText(t) {
   if (texts.dataset.key === key) return;
   texts.dataset.key = key;
   const preset = state.caps?.presets?.styles?.[tl?.style];
-  $('stage').style.setProperty('--style-accent', preset?.accent ? `#${preset.accent}` : '#d4f25a');
+  $('stage').style.setProperty('--style-accent', preset?.accent ? `#${preset.accent}` : '#30f0d1');
   texts.replaceChildren(...activeText.map((x) => el(`div.ttext.pos-${x.position}`, { dataset: { id: x.id, preset: x.preset } }, el('span', { text: x.text }))));
   if (!caption) { caps.replaceChildren(); return; }
   const inner = caption.words?.length
@@ -164,7 +164,7 @@ export function draw() {
   const has = !!state.tl && duration(state.tl) > 0;
   $('stageEmpty').hidden = has || mode === 'rendered';
   $('stageEmpty').querySelector('b').textContent = state.job ? 'No clips on the timeline yet' : 'Start with footage';
-  $('stageEmpty').querySelector('span').textContent = state.job ? 'Clips appear here as they are added to this project.' : 'Add footage to the media bin, select it, then create a project or assemble.';
+  $('stageEmpty').querySelector('span').textContent = state.job ? 'Clips appear here as they are added to this project.' : 'Drop your videos anywhere on this page, or use the Media tab. Then choose "Make my video".';
   if (mode === 'live') { // the proxy is hidden under a render: do not keep seeking it
     drawVideo(t, state.playing);
     drawOverlaysAndAudio(t, state.playing);

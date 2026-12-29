@@ -166,15 +166,18 @@ def _parse_video_log(log, duration):
     return [s for s in scenes if 0.05 < s < duration - 0.05], black, frozen
 
 
-def _decode(p, log):
-    """One video decode: yields gray analysis frames and writes detector messages to ``log``."""
+def _decode(p, log, color):
+    """One video decode: yields gray analysis frames, writes detector messages to ``log`` and small RGB
+    frames for the subject tracker to the file ``color``, so the source is not decoded a second time."""
     size = GW * GH
     graph = ('[0:v:0]split=2[e][f];'
              '[e]scale=320:-2,blackdetect=d=0.3:pix_th=0.10,freezedetect=n=-60dB:d=1.5,'
              f"select='gt(scene,{SCENE_THRESHOLD})',showinfo,nullsink;"
-             f'[f]fps={SAMPLE_FPS},scale={GW}:{GH}:flags=area,format=gray[fr]')
+             f'[f]fps={SAMPLE_FPS},split=2[g][c];[g]scale={GW}:{GH}:flags=area,format=gray[fr];'
+             f'[c]scale={GW}:{GH}:flags=area,format=rgb24[rgb]')
     proc = subprocess.Popen(['ffmpeg', '-hide_banner', '-nostdin', '-nostats', '-v', 'info', '-i', str(p), '-an', '-sn',
-                             '-filter_complex', graph, '-map', '[fr]', '-f', 'rawvideo', 'pipe:1'],
+                             '-filter_complex', graph, '-map', '[fr]', '-f', 'rawvideo', 'pipe:1',
+                             '-map', '[rgb]', '-f', 'rawvideo', '-y', str(color)],
                             stdout=subprocess.PIPE, stderr=log)
     try:
         while True:
@@ -192,9 +195,13 @@ def _decode(p, log):
 
 
 def _video(p, duration):
-    """(motion, sharpness, brightness, raw frames) plus scenes/black/frozen."""
-    with tempfile.TemporaryFile() as log:
-        frames = list(_decode(p, log))
+    """(gray frames, scenes, black, frozen). Also caches the subject track of ``p``."""
+    from . import reframe
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as log:
+        color = Path(tmp) / 'rgb.raw'
+        frames = list(_decode(p, log, color))
+        with color.open('rb') as f:
+            reframe.store(p.name, f)
         log.seek(0)
         scenes, black, frozen = _parse_video_log(log.read().decode('utf-8', 'replace'), duration)
     return frames, scenes, black, frozen

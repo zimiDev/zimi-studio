@@ -37,7 +37,7 @@ def _alive(state):
         return False
     if jobs.worker_alive(state.get('pid'), state['job']):
         return True
-    return state.get('pid') is None and state.get('status') == 'queued' and time.time() - state.get('updated', 0) < QUEUE_GRACE
+    return state.get('pid') is None and state.get('status') == 'queued' and not state.get('waiting') and time.time() - state.get('updated', 0) < QUEUE_GRACE
 
 
 def running_job():
@@ -150,7 +150,8 @@ def report(job):
     if not state:
         return {'job': job, 'status': 'created', 'stage': None, 'progress': None, 'qa': None}
     status = state.get('status')
-    if status in ('queued', 'running') and not _alive(state):
+    waiting = status == 'queued' and state.get('waiting')      # held by the web server until its slot is free
+    if status in ('queued', 'running') and not waiting and not _alive(state):
         state = jobs.state(job) or state  # it may have finished between the two reads
         status = state.get('status')
         if status in ('queued', 'running'):

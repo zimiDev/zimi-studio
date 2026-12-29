@@ -1,9 +1,9 @@
-/* ZIMI Studio visual language: ink surfaces, hairlines, one citron accent, per-agent colour. */
+/* VIDROK visual language: ink surfaces, hairlines, one teal accent, per-agent colour. */
 :root {
   --ink: #0b0c10; --s1: #121318; --s2: #181a21; --s3: #21232d; --s4: #2b2e3a;
   --line: rgba(232, 236, 255, .09); --line-2: rgba(232, 236, 255, .17);
   --text: #edeef5; --mute: #a5a9bb; --faint: #888da1;
-  --accent: #d4f25a; --accent-ink: #171b05; --danger: #ff8f87; --good: #8fe3ae; --warn: #f1c46b;
+  --accent: #30f0d1; --accent-ink: #04211c; --danger: #ff8f87; --good: #8fe3ae; --warn: #f1c46b;
   --r: 8px; --r-s: 6px;
   --ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Inter", "Ubuntu", sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Ubuntu Mono", Menlo, monospace;
@@ -30,7 +30,7 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line-2); border-radius: 4p
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
-.btn.primary:hover:not(:disabled) { background: #e3ff72; }
+.btn.primary:hover:not(:disabled) { background: #6bf7e0; }
 .btn.primary:disabled { background: var(--s3); color: var(--mute); opacity: .75; }
 .btn.danger { color: var(--danger); border-color: rgba(255, 143, 135, .4); }
 .btn.ghost { background: transparent; border-color: transparent; }
@@ -38,7 +38,7 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line-2); border-radius: 4p
 .btn.icon { width: 32px; padding: 0; }
 .btn.small.icon { width: 26px; }
 .btn.wide { width: 100%; }
-.btn[aria-pressed="true"] { color: var(--accent); background: rgba(212, 242, 90, .1); }
+.btn[aria-pressed="true"] { color: var(--accent); background: rgba(48, 240, 209, .1); }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea {
   width: 100%; min-width: 0; background: var(--ink); border: 1px solid var(--line); border-radius: var(--r-s); padding: 6px 8px; min-height: 32px; }

@@ -1,4 +1,4 @@
-# ZIMI Studio HTTP API
+# VIDROK HTTP API
 
 Served by `python3 -m studio.cli serve [--port 8765] [--host 127.0.0.1]` (or `./zimi serve`). The MCP `studio_url` tool links to `http://127.0.0.1:8765/?view=studio#<job>` (port from `ZIMI_PORT`).
 

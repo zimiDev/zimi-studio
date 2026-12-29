@@ -21,6 +21,7 @@ import os
 import re
 import statistics
 import time
+from pathlib import Path
 
 from . import analysis
 from . import engine as e
@@ -39,6 +40,10 @@ SPEECH_TRANSITION_MAX = 2 * PAD - 0.01     # a crossfade may only overlap the cu
 
 FILLERS = {'um', 'umm', 'uh', 'uhh', 'uhm', 'erm', 'er', 'hmm', 'hm', 'mm', 'mmm', 'ee', 'eee', 'eh',
            'э', 'ээ', 'эээ', 'эм', 'эмм', 'мм', 'ммм', 'хм', "ya'ni", 'yaʼni', 'yaʻni', 'yani'}
+# Pure hesitation sounds, safe to cut in the middle of a sentence. FILLERS that are also real words ("ya'ni") or
+# word parts are only dropped when they stand alone between pauses.
+HESITATIONS = {'um', 'umm', 'uh', 'uhh', 'uhm', 'erm', 'hmm', 'mmm', 'eee', 'э', 'ээ', 'эээ', 'эм', 'эмм', 'ммм'}
+NOISY_SNR = 30.0        # dB between speech and the noise floor under which the speech bus is denoised
 CONNECTORS = {'and', 'but', 'so', 'because', 'then', 'also', 'or', 'however', 'lekin', 'ammo', 'va',
               'chunki', 'keyin', 'biroq', 'но', 'и', 'а', 'или', 'потому', 'поэтому', 'затем', 'однако'}
 REFERENTIAL = {'this', 'that', 'it', 'these', 'those', 'he', 'she', 'they', 'bu', 'shu', 'u', 'ular',
@@ -130,10 +135,12 @@ def _sentences(words, limit):
 
 
 def _speech_ranges(group, all_words, duration):
-    """Kept source ranges of one sentence: split at pauses > CUT_GAP, pad without touching neighbours."""
+    """Kept source ranges of one sentence: split at pauses > CUT_GAP and around hesitation sounds, padded without
+    touching neighbours."""
     runs = [[group[0]]]
     for w in group[1:]:
-        if w['start'] - runs[-1][-1]['end'] > CUT_GAP:
+        prev = runs[-1][-1]
+        if w['start'] - prev['end'] > CUT_GAP or (_norm(w['word']) in HESITATIONS) != (_norm(prev['word']) in HESITATIONS):
             runs.append([w])
         else:
             runs[-1].append(w)
@@ -175,6 +182,19 @@ def _window(values, a, b, step=0.5):
     i = min(len(values) - 1, int(a / step))
     j = max(i + 1, min(len(values), int(b / step + 0.999)))
     return values[i:j]
+
+
+def speech_noise(info, words):
+    """dB between the level while somebody speaks and the level in the pauses, or None when unmeasurable."""
+    energy = info['energy']
+    if not words or len(energy) < 8:
+        return None
+    speaking = {i for w in words for i in range(int(w['start'] * 2), int(w['end'] * 2) + 1)}
+    talk = [v for i, v in enumerate(energy) if i in speaking]
+    rest = [v for i, v in enumerate(energy) if i not in speaking and v > -89]
+    if len(talk) < 4 or len(rest) < 2:
+        return None
+    return round(statistics.median(talk) - statistics.median(rest), 1)
 
 
 def _mean(values, default=0.0):
@@ -582,6 +602,30 @@ def _story_titles(brief, tl, clips, preset, registry_text, apply, limitations, p
     return out
 
 
+def _supplied_media(music, images, total, apply, speech):
+    """Lay the operator's own music under the whole cut and show their images as small overlays."""
+    out = []
+    at = 0.0
+    while music and total - at > 0.5 and len(out) < timeline.MAX_ITEMS['audio']:
+        name = music[len(out) % len(music)]                 # several tracks play in turn; a short one repeats
+        length = min(timeline.media_info(name, ('audio',))['duration'], total - at)
+        length = int(length * 1000) / 1000
+        if length < 0.5:
+            break
+        last = total - at - length < 0.5
+        _, ev = apply('audio', {'op': 'add_audio', 'file': name, 'in': 0, 'out': length, 'start': round(at, 3),
+                                'volume': 0.25 if speech else 0.6, 'role': 'music', 'fade_in': 0.3 if not out else 0,
+                                'fade_out': min(1.5, length / 2) if last else 0})
+        out.append({'item': ev['target'], 'file': name, 'use': 'music', 'at': round(at, 3)})
+        at += length
+    room = total - 2.0                                      # keep the hook clean
+    for n, name in enumerate(images[:max(0, int(room // 3.5))]):
+        start = round(2.0 + n * room / len(images[:max(1, int(room // 3.5))]), 3)
+        _, ev = apply('visual', {'op': 'add_overlay', 'file': name, 'out': 3, 'start': start, 'layout': 'pip-tr'})
+        out.append({'item': ev['target'], 'file': name, 'use': 'image', 'at': start})
+    return out
+
+
 # --------------------------------------------------------------------------- assemble
 
 def assemble(job, files, brief='', style='auto', fmt='9:16', target=30, language='auto', actor=None,
@@ -597,6 +641,11 @@ def assemble(job, files, brief='', style='auto', fmt='9:16', target=30, language
     if not files:
         raise ValueError('No input files')
     files = list(dict.fromkeys(files))
+    music = [f for f in files if Path(f).suffix.lower() in timeline.AUDIO_EXT]
+    images = [f for f in files if Path(f).suffix.lower() in timeline.IMAGE_EXT]
+    files = [f for f in files if f not in music and f not in images]
+    if not files:
+        raise ValueError('Add at least one video')
     target = float(target)
     if not 1 <= target <= timeline.MAX_DURATION:
         raise ValueError(f'Duration must be 1-{timeline.MAX_DURATION:.0f} seconds')
@@ -808,8 +857,10 @@ def assemble(job, files, brief='', style='auto', fmt='9:16', target=30, language
         mid = (a + b) / 2
         focus = u.get('focus') or next((s for s in info['focus'] if s['start'] <= mid < s['end']), None)
         fraction = (width / height) / (info['width'] / info['height'])
-        if is_story and fraction < 1:
+        if fraction < 1 and (is_story or u['kind'] == 'speech'):
             keys, path = reframe.crop_path(reframe.track(u['file']), a, b, fraction)
+            if keys is None and not is_story:      # speech: hold a steady crop rather than lose the frame
+                keys = [{'t': 0.0, 'x': 0.5}] if not focus else [{'t': 0.0, 'x': min(1.0, max(0.0, (focus['x'] - fraction / 2) / (1 - fraction)))}]
             if keys is None:
                 tl, _ = apply('visual', {'op': 'set_reframe', 'id': item_id, 'fit': 'fit'})
                 whole.add(u['file'])
@@ -906,7 +957,10 @@ def assemble(job, files, brief='', style='auto', fmt='9:16', target=30, language
     for s in broll_shots:
         if s['status'] != 'chosen':
             s.update(status='rejected', reject_reason='B-roll candidate not needed')
-    tl, _ = apply('audio', {'op': 'set_project', 'target_lufs': -14, 'duck': True})
+    supplied = _supplied_media(music, images, timeline.duration(tl), apply, has_words)
+    snr = {f: speech_noise(infos[f], words[f]) for f in files if f not in broll_files}
+    noisy = {f: v for f, v in snr.items() if v is not None and v < NOISY_SNR}
+    tl, _ = apply('audio', {'op': 'set_project', 'target_lufs': -14, 'duck': True, **({'denoise': True} if noisy else {})})
 
     total = timeline.duration(tl)
     if total > target + 1.0:
@@ -924,6 +978,9 @@ def assemble(job, files, brief='', style='auto', fmt='9:16', target=30, language
                                          *(('act', 'focus', 'beats') if is_story else ()))}
                   for u in units + broll_shots],
         'broll': broll, 'speed_ramps': ramp_count,
+        'supplied': supplied,
+        'audio': {'speech_to_noise_db': snr, 'denoise': bool(noisy),
+                  'reason': f'pauses are less than {NOISY_SNR:.0f} dB below the speech' if noisy else 'speech is clean or not measurable'},
         'selection': 'story' if is_story else 'speech', **({'story': story_report} if is_story else {}),
         'timeline': {'duration': total, 'target': target, 'clips': len(clips), 'captions': len(captions),
                      'order': [u['id'] for u in order]},

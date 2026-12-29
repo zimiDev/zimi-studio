@@ -1,4 +1,4 @@
-"""Loopback-only HTTP server for the ZIMI Studio editor. Endpoints are documented in docs/API.md.
+"""Loopback-only HTTP server for the VIDROK editor. Endpoints are documented in docs/API.md.
 
 Security model (kept from v0.2): loopback bind, Host / Origin / Sec-Fetch-Site checks on every
 request, nosniff, no-store, frame DENY, bounded bodies, strict file-name regexes, range requests,
@@ -26,9 +26,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import __version__
 from . import engine as e
 from . import timeline as T
 from .catalog import list_styles
+
+QUEUE_LIMIT = 20
 
 MAX_VIDEO = 1024 * 1024 * 1024
 MAX_OTHER = 50 * 1024 * 1024
@@ -48,10 +51,13 @@ TYPES = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf
          '.opus': 'audio/ogg', '.flac': 'audio/flac', '.m4a': 'audio/mp4'}
 
 LOCK = threading.Lock()
+STOPPING = threading.Event()
 PROC: subprocess.Popen | None = None
 ACTIVE: str | None = None
 ACTIVE_MODE: str | None = None
 CANCELLED: set[str] = set()
+QUEUE: list[tuple[str, str, bool]] = []     # waiting (job, mode, resume); guarded by LOCK
+PUMP: threading.Timer | None = None
 FFMPEG_SLOTS = threading.Semaphore(2)
 ANALYSIS: dict[str, dict] = {}
 ANALYSIS_LOCK = threading.Lock()
@@ -151,7 +157,7 @@ def read_json(p: Path, default=None):
 # --------------------------------------------------------------------------- capabilities and media
 
 def capabilities():
-    claude = bool(optional('claude_bridge', 'available', default=False))
+    claude = optional('claude_bridge', 'status', default='missing')
     whisper = worker_has_whisper()
     encoders = optional('encoders', 'detect')
     presets = optional('presets', 'describe')
@@ -161,7 +167,7 @@ def capabilities():
         render = True
     except Exception:
         render = False
-    return {'claude': claude, 'whisper': bool(whisper), 'whisper_checked': whisper is not None,
+    return {'claude': claude == 'ready', 'claude_status': claude, 'whisper': bool(whisper), 'whisper_checked': whisper is not None,
             'render': render, 'encoders': encoders, 'presets': presets,
             'formats': {k: list(v) for k, v in T.FORMATS.items()}, 'ops': sorted(T.OPS),
             'motion': optional('motion', 'capabilities'),
@@ -331,13 +337,66 @@ def worker_running(job=None) -> bool:
     return bool(PROC and PROC.poll() is None and (job is None or job == ACTIVE))
 
 
+def outside_worker():
+    """Job rendered by a worker this server did not start (command line or a Claude session), or None."""
+    alive = optional_attr('jobs', 'worker_alive')
+    rows = optional('jobs', 'list_jobs', default=[])
+    return next((s['job'] for s in rows if alive and s.get('status') in ('queued', 'running') and s['job'] != ACTIVE
+                 and alive(s.get('pid'), s['job'])), None)
+
+
+def submit(job, mode, resume=False) -> int:
+    """Start the job now, or put it in the queue. Caller holds LOCK. Returns its queue position (0 = started)."""
+    if any(q[0] == job for q in QUEUE) or worker_running(job):
+        raise ApiError('This project is already rendering or waiting in the queue', 409)
+    if len(QUEUE) >= QUEUE_LIMIT:
+        raise ApiError(f'The render queue is full ({QUEUE_LIMIT} jobs)', 409)
+    QUEUE.append((job, mode, resume))
+    pump()
+    position = queue_position(job)
+    if position:
+        set_job = optional_attr('jobs', 'set_status')
+        if set_job:
+            set_job(job, 'queued', pid=None, waiting=True)
+        system_event(job, 'job.queued', f'Waiting in the render queue, position {position}')
+    return position
+
+
+def queue_position(job) -> int:
+    return next((i + 1 for i, q in enumerate(QUEUE) if q[0] == job), 0)
+
+
+def pump():
+    """Start the next waiting job when the single worker slot is free. Caller holds LOCK."""
+    global PUMP
+    while QUEUE and not worker_running():
+        if outside_worker():            # not our child: look again shortly
+            if PUMP is None or not PUMP.is_alive():
+                PUMP = threading.Timer(2, pump_later)
+                PUMP.daemon = True
+                PUMP.start()
+            return
+        job, mode, resume = QUEUE.pop(0)
+        try:
+            spawn_worker(job, mode, resume)
+        except Exception as ex:         # a deleted project must not block the ones behind it
+            print(f'Could not start queued job {job}: {safe_error(ex)}', file=sys.stderr)
+
+
+def pump_later():
+    global PUMP
+    with LOCK:
+        PUMP = None
+        pump()
+
+
 def spawn_worker(job, mode, resume=False):
     """Start the single heavy worker. Caller holds LOCK and has checked worker_running()."""
     global PROC, ACTIVE, ACTIVE_MODE
     # Queued before the process exists, so a kill during start-up still leaves a recoverable state.
     queue_status = optional_attr('jobs', 'set_status')
     if queue_status:
-        queue_status(job, 'queued', pid=None)
+        queue_status(job, 'queued', pid=None, waiting=False)
     with (e.job_dir(job) / 'worker.log').open('a') as log:
         PROC = subprocess.Popen(worker_command(job, resume), cwd=e.ROOT, stdout=log, stderr=log, start_new_session=True)
     ACTIVE, ACTIVE_MODE = job, mode
@@ -364,6 +423,8 @@ def watch(proc, job, start):
             pass
         if PROC is proc:
             PROC, ACTIVE, ACTIVE_MODE = None, None, None
+            if not STOPPING.is_set():
+                pump()
 
 
 def set_status(job, status):
@@ -395,14 +456,14 @@ def job_summary(job):
     outputs = job_outputs(job)
     return {'job': job, 'state': state, 'version': (tl or {}).get('version'), 'has_timeline': tl is not None,
             'title': (files[0] if files else 'Empty project'), 'format': (tl or request).get('format'),
-            'mode': request.get('mode'), 'running': worker_running(job), 'outputs': outputs,
+            'mode': request.get('mode'), 'running': worker_running(job), 'queued': queue_position(job), 'outputs': outputs,
             'updated': j.stat().st_mtime}
 
 
 def job_detail(job):
     j = job_path(job)
     data = job_summary(job)
-    data['resumable'] = bool(optional('jobs', 'resumable', job, default=False)) and not worker_running(job)
+    data['resumable'] = bool(optional('jobs', 'resumable', job, default=False)) and not worker_running(job) and not data['queued']
     data['segments'] = sorted(p.name for p in (j / 'segments').glob('*.mp4') if SEGMENT_RE.fullmatch(p.name)) if (j / 'segments').is_dir() else []
     data['decisions'] = read_json(j / 'decisions.json')
     data['busy'] = ACTIVE if worker_running() else None
@@ -411,10 +472,10 @@ def job_detail(job):
 
 def job_list():
     if not e.PROJECTS.is_dir():
-        return {'active': None, 'jobs': []}
+        return {'active': None, 'queue': [], 'jobs': []}
     names = [p.name for p in e.PROJECTS.iterdir() if p.is_dir() and not p.is_symlink() and re.fullmatch(JOB_RE, p.name)]
     names.sort(key=lambda n: (e.PROJECTS / n).stat().st_mtime, reverse=True)
-    return {'active': ACTIVE if worker_running() else None, 'jobs': [job_summary(n) for n in names[:60]]}
+    return {'active': ACTIVE if worker_running() else None, 'queue': [q[0] for q in list(QUEUE)], 'jobs': [job_summary(n) for n in names[:60]]}
 
 
 def _files(body, kinds=('video', 'audio', 'image'), required=False):
@@ -447,8 +508,12 @@ def validate_request(body):
         if body.get('consent') is not True:
             raise ApiError('Explicit consent required to send project metadata, brief, sampled video frames and optional transcript to Claude')
         if not optional('claude_bridge', 'available', default=False):
-            raise ApiError('Claude Code CLI not found. Install and sign in on this computer, or use Auto (local) mode.')
+            raise ApiError('Claude Code is not signed in. Run "claude" in a terminal and sign in, or use Auto (local) mode.'
+                           if optional('claude_bridge', 'status') == 'signed-out' else
+                           'Claude Code CLI not found. Install and sign in on this computer, or use Auto (local) mode.')
     files = _files(body, required=True)
+    if not any(Path(f).suffix.lower() in e.VIDEO_EXT for f in files):
+        raise ApiError('Add at least one video. Music and images are used together with footage.')
     style = _style(body.get('style', 'auto'))
     fmt = body.get('format', '9:16')
     language = body.get('language', 'auto')
@@ -491,11 +556,10 @@ def start_job(request):
     if not (e.ROOT / 'studio' / 'worker.py').is_file():
         raise ApiError('Worker not available yet', 503)
     with LOCK:
-        if worker_running():
-            raise ApiError('Another production job is running. Stop it or wait for it to finish.', 409)
+        if len(QUEUE) >= QUEUE_LIMIT:
+            raise ApiError(f'The render queue is full ({QUEUE_LIMIT} jobs)', 409)
         job = create(request)
-        spawn_worker(job, request['mode'])
-    return job
+        return {'job': job, 'queued': submit(job, request['mode'])}
 
 
 def new_project(body):
@@ -564,16 +628,15 @@ def request_render(job, body):
     request = {'mode': 'render', 'quality': quality, 'encoder': encoder, 'format': tl['format'], 'style': tl['style'],
                'files': sorted({c['file'] for c in tl['tracks']['video']})}
     with LOCK:
-        if worker_running():
-            raise ApiError('Another production job is running. Stop it or wait for it to finish.', 409)
+        if worker_running(job) or queue_position(job):
+            raise ApiError('This project is already rendering or waiting in the queue', 409)
         set_request = optional_attr('jobs', 'set_request')
         if set_request:
             set_request(job, request)
         else:
             (e.job_dir(job) / 'request.json').write_text(json.dumps(request, ensure_ascii=False), encoding='utf-8')
         system_event(job, 'job.queued', f'{quality.title()} render queued')
-        spawn_worker(job, 'render')
-    return {'job': job}
+        return {'job': job, 'queued': submit(job, 'render')}
 
 
 def optional_attr(module, attr):
@@ -586,6 +649,12 @@ def optional_attr(module, attr):
 def cancel(body):
     with LOCK:
         job = body.get('job')
+        waiting = queue_position(job)
+        if waiting:
+            del QUEUE[waiting - 1]
+            set_status(job, 'cancelled')
+            system_event(job, 'job.cancelled', 'Removed from the render queue')
+            return {'ok': True}
         if job != ACTIVE or not worker_running():
             raise ApiError('No running job to stop', 409)
         CANCELLED.add(job)
@@ -612,13 +681,12 @@ def resume(job):
     job_path(job)
     resumable = lazy('jobs', 'resumable', 'Jobs')
     with LOCK:
-        if worker_running():
-            raise ApiError('Another production job is running', 409)
+        if worker_running(job) or queue_position(job):
+            raise ApiError('This project is already rendering or waiting in the queue', 409)
         if not resumable(job):
             raise ApiError('This job cannot be resumed', 409)
         request = read_json(e.PROJECTS / job / 'request.json', {}) or {}
-        spawn_worker(job, request.get('mode', 'render'), resume=True)
-    return {'job': job}
+        return {'job': job, 'queued': submit(job, request.get('mode', 'render'), resume=True)}
 
 
 # --------------------------------------------------------------------------- library (brand, templates, trends)
@@ -636,7 +704,7 @@ def library(module, attr, feature, *args, **kwargs):
 # --------------------------------------------------------------------------- HTTP
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'ZIMIStudio'
+    server_version = 'VIDROK'
     sys_version = ''
 
     def log_message(self, *args):
@@ -770,9 +838,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_file(e.ROOT / 'web' / 'index.html')
         if re.fullmatch(r'/(js|css)/[a-z0-9_-]+\.(js|css)', path):
             return self.serve_file(e.ROOT / 'web' / path[1:])
+        if re.fullmatch(r'/img/[a-z0-9_-]+\.svg', path):
+            return self.serve_file(e.ROOT / 'web' / path[1:])
         if path == '/favicon.ico':
-            self.common_headers('image/x-icon', 204, 0)
-            return self.end_headers()
+            return self.serve_file(e.ROOT / 'web' / 'img' / 'favicon.svg')
         self.json({'error': 'Not found'}, 404)
 
     def api_get(self, path, query):
@@ -780,7 +849,7 @@ class Handler(BaseHTTPRequestHandler):
             return re.fullmatch(pattern, path)
 
         if path == '/api/health':
-            return self.json({'ok': True, 'app': 'zimi-studio-pro', 'busy': ACTIVE if worker_running() else None})
+            return self.json({'ok': True, 'app': 'zimi-studio-pro', 'name': 'VIDROK', 'version': __version__, 'busy': ACTIVE if worker_running() else None})
         if path == '/api/capabilities':
             return self.json(capabilities())
         if path == '/api/styles':
@@ -914,7 +983,7 @@ class Handler(BaseHTTPRequestHandler):
                     beat = time.monotonic()
                 continue
             now = time.monotonic()
-            if terminal_at and now - terminal_at >= 2 and not worker_running(job):
+            if terminal_at and now - terminal_at >= 2 and not worker_running(job) and not queue_position(job):
                 self.wfile.write(f'event: end\nid: {index}\ndata: {{}}\n\n'.encode())
                 self.wfile.flush()
                 return
@@ -1043,9 +1112,9 @@ class Handler(BaseHTTPRequestHandler):
         if m := match(r'/api/render/([^/]+)'):
             return self.json(request_render(m[1], body), 202)
         if path == '/api/assemble':
-            return self.json({'job': start_job(validate_request(body))}, 202)
+            return self.json(start_job(validate_request(body)), 202)
         if path == '/api/motion':
-            return self.json({'job': start_job(validate_motion(body))}, 202)
+            return self.json(start_job(validate_motion(body)), 202)
         if path == '/api/cancel':
             return self.json(cancel(body))
         if m := match(r'/api/resume/([^/]+)'):
@@ -1105,6 +1174,7 @@ def make_server(port=8765, host=None):
 
 
 def serve(port=8765, host=None):
+    STOPPING.clear()
     server = make_server(port, host)
     recover = optional_attr('jobs', 'recover_on_startup')
     if recover:
@@ -1112,13 +1182,14 @@ def serve(port=8765, host=None):
             recover()
         except Exception as ex:
             print(f'Job recovery failed: {safe_error(ex)}', file=sys.stderr)
-    print(f'ZIMI Studio: http://127.0.0.1:{server.server_port}', flush=True)
+    print(f'VIDROK: http://127.0.0.1:{server.server_port}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.stopping.set()
+        STOPPING.set()
         if worker_running():
             os.killpg(PROC.pid, signal.SIGTERM)
         server.server_close()

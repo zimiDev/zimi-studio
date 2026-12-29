@@ -109,7 +109,7 @@ class HttpApi(unittest.TestCase):
     def test_security_headers_and_static(self):
         status, body, response = self.request('GET', '/', raw=True)
         self.assertEqual(status, 200)
-        self.assertIn(b'ZIMI Studio', body)
+        self.assertIn(b'<title>VIDROK</title>', body)
         self.assertEqual(response.getheader('X-Frame-Options'), 'DENY')
         self.assertEqual(response.getheader('X-Content-Type-Options'), 'nosniff')
         self.assertEqual(response.getheader('Cache-Control'), 'no-store')
@@ -293,7 +293,7 @@ class HttpApi(unittest.TestCase):
         status, body, _ = self.request('POST', '/api/assemble', {'mode': 'auto', 'files': ['sample.mp4'], 'duration': 3, 'transcribe': False})
         self.assertEqual(status, 202, body)
         job = body['job']
-        self.assertEqual(self.request('POST', '/api/assemble', {'mode': 'auto', 'files': ['sample.mp4']})[0], 409)
+        self.assertEqual(self.request('POST', f'/api/resume/{job}', {})[0], 409)      # already running
         time.sleep(0.15)
         self.assertEqual(self.request('POST', '/api/cancel', {'job': job})[0], 200)
         deadline = time.time() + 60

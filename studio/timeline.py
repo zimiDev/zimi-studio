@@ -37,6 +37,7 @@ AudioItem:   id, file, in, out, start, volume, role (music|voiceover|sfx), fade_
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import math
@@ -48,6 +49,11 @@ import time
 from pathlib import Path
 
 from . import engine as e
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX
+    fcntl = None
 
 SCHEMA = 'zimi.timeline/1'
 FORMATS = {'9:16': (1080, 1920), '16:9': (1920, 1080), '1:1': (1080, 1080), '4:5': (1080, 1350)}
@@ -383,9 +389,23 @@ def _validate_keyframes(kfs, length):
 
 # --------------------------------------------------------------------------- persistence
 
+@contextlib.contextmanager
 def _lock(job):
+    """Serialise edits of one project between threads and between processes.
+
+    The web server, the worker and every MCP server are separate processes. A thread lock alone let two of them
+    load the same version and overwrite each other's edit.
+    """
     with _LOCKS_GUARD:
-        return _LOCKS.setdefault(job, threading.Lock())
+        lock = _LOCKS.setdefault(job, threading.Lock())
+    with lock:
+        fd = os.open(e.job_dir(job) / '.timeline.lock', os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            if fcntl:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
 
 
 def path(job):

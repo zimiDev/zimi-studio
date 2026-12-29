@@ -24,11 +24,34 @@ DEFAULT_BUDGET_USD = 3.0
 MAX_TURNS = 40
 # Built-in agents would inherit every zimi tool and blur attribution; "director" is the main session.
 DENIED_AGENTS = ('general-purpose', 'Explore', 'Plan', 'claude', 'claude-code-guide', 'statusline-setup', 'director')
+_STATUS = {'binary': None, 'value': 'missing', 'until': 0.0}
 STRIP_ENV = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT')
 
 
+def status():
+    """'missing', 'signed-out' or 'ready'. Asks the CLI itself and never reads credential files.
+
+    API keys are removed first, exactly as for a real run, so 'ready' always means the user's own sign-in.
+    """
+    binary = shutil.which('claude')
+    if not binary:
+        return 'missing'
+    if _STATUS['until'] > time.monotonic() and _STATUS['binary'] == binary:
+        return _STATUS['value']
+    value = 'ready'
+    env = {k: v for k, v in os.environ.items() if k not in STRIP_ENV}
+    try:
+        r = subprocess.run([binary, 'auth', 'status'], capture_output=True, text=True, timeout=15, env=env, stdin=subprocess.DEVNULL)
+        if json.loads(r.stdout).get('loggedIn') is False:
+            value = 'signed-out'
+    except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+        pass        # an older CLI without this command: a run reports sign-in problems itself
+    _STATUS.update(binary=binary, value=value, until=time.monotonic() + 20)
+    return value
+
+
 def available():
-    return shutil.which('claude') is not None
+    return status() == 'ready'
 
 
 def director_instructions():
@@ -69,7 +92,7 @@ def _analysis_summary(job, files):
     except ImportError:
         return {'status': 'analysis module unavailable'}
     out = {}
-    for name in files:
+    for name in (f for f in files if os.path.splitext(f)[1].lower() in e.VIDEO_EXT):
         try:
             a = analysis.analyze(name)
             out[name] = {'silences': len(a.get('silences') or []), 'scenes': len(a.get('scenes') or []),

@@ -1,4 +1,4 @@
-"""Evidence-first trend research for ZIMI Studio Pro.
+"""Evidence-first trend research for VIDROK.
 
 Reports live in ``library/trends/<id>.json``.  Every claim is tied to dated evidence and
 pattern confidence is *computed* from that evidence, never asserted by a provider.

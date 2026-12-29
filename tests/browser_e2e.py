@@ -212,7 +212,8 @@ def make_clips(folder):
     for name, video, hz in specs:
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', video, '-f', 'lavfi', '-i',
                         f"aevalsrc='0.6*sin(2*PI*{hz}*t)*abs(sin(2.3*t))*lt(mod(t,2.6),2.1)':s=48000:d=6",
-                        '-vf', "drawbox=x=170:y=380:w=200:h=200:color=white@0.25:t=fill,drawbox=x=60:y='120+40*t':w=120:h=120:color=black@0.35:t=fill",
+                        '-filter_complex', "[0:v]drawbox=x=170:y=380:w=200:h=200:color=white@0.25:t=fill[bg];color=black@0.35:s=120x120:r=30:d=6,format=yuva420p[box];[bg][box]overlay=x=60:y='120+40*t'[v]",
+                        '-map', '[v]', '-map', '1:a',
                         '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', str(folder / name)], check=True)
     return [folder / s[0] for s in specs]
 
@@ -230,7 +231,7 @@ def run(cdp, base, studio, clips, shots):
     def timeline(job):
         return api(f'/api/timeline/{job}')
 
-    for domain in ('Page', 'Runtime', 'Log'):
+    for domain in ('Page', 'Runtime', 'Log', 'DOM'):
         cdp.call(f'{domain}.enable')
 
     print('desktop 1440x900')
@@ -241,12 +242,23 @@ def run(cdp, base, studio, clips, shots):
     assert cdp.js(NO_OVERFLOW)
     cdp.shot(shots / 'desktop-1-empty.png')
 
-    for clip in clips:
-        api(f'/api/upload?name={clip.name}', clip.read_bytes(), 'application/octet-stream')
-    cdp.call('Page.reload')
-    cdp.wait('document.body.dataset.ready === "true" && document.querySelectorAll(".media").length === 2', label='media')
-    for name in ('harbor.mp4', 'workshop.mp4'):
-        cdp.click(f'.media[data-name="{name}"] .pick input')
+    # Real drag and drop: a file dropped on the preview, away from the drop box. Then the file picker.
+    assert cdp.js('document.querySelector("#makeBtn").disabled')
+    blob = base64.b64encode(clips[0].read_bytes()).decode()
+    cdp.js('(() => { const raw = atob("' + blob + '"); const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0)); const dt = new DataTransfer();'
+           f'dt.items.add(new File([bytes], "{clips[0].name}", {{ type: "video/mp4" }}));'
+           'window.testDrop = dt; const stage = document.querySelector("#stage");'
+           'stage.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true })); })()')
+    assert cdp.js('document.body.classList.contains("dropping")'), 'no drop hint'
+    cdp.js('document.querySelector("#stage").dispatchEvent(new DragEvent("drop", { dataTransfer: window.testDrop, bubbles: true, cancelable: true }))')
+    cdp.wait('document.querySelectorAll(".media").length === 1 && !document.body.classList.contains("dropping")', label='dropped file')
+    root = cdp.call('DOM.getDocument')['root']['nodeId']
+    node = cdp.call('DOM.querySelector', nodeId=root, selector='#uploadInput')['nodeId']
+    cdp.call('DOM.setFileInputFiles', files=[str(clips[1])], nodeId=node)
+    cdp.wait('document.querySelectorAll(".media").length === 2 && document.querySelectorAll(".pick input:checked").length === 2', label='picked file')
+    assert cdp.js('!document.querySelector("#makeBtn").disabled')
+    cdp.shot(shots / 'desktop-1b-footage-added.png')
+    print('  drag and drop, file picker ok')
     cdp.click('#newProjectBtn')
     cdp.wait(f'{COUNT} === 2', label='two clips on V1')
     job = cdp.js('location.hash.slice(1)')
@@ -350,13 +362,28 @@ def run(cdp, base, studio, clips, shots):
     assert timeline(job)['version'] == version, 'replay must not edit'
 
     # Real local assembly: genuine STAGE events from the deterministic pipeline.
-    cdp.click('[data-lib="assemble"]')
+    cdp.click('[data-lib="media"]')
+    cdp.click('#makeBtn')
+    cdp.wait('!document.querySelector("#assembleForm").closest("[hidden]")', label='create form')
     cdp.js('(() => { const d = document.querySelector("#durationInput"); d.value = 8; })()')
     cdp.shot(shots / 'desktop-9-assemble-form.png')
     cdp.click('#assembleBtn')
     cdp.wait(f'location.hash.slice(1).length === 12 && location.hash.slice(1) !== "{job}"', label='assemble job')
     auto = cdp.js('location.hash.slice(1)')
     cdp.wait('!document.querySelector("#stageProgress").hidden', timeout=120, label='stage progress')
+    # A second video while the first renders: it waits in the queue and can be removed.
+    waiting = api('/api/assemble', json.dumps({'mode': 'auto', 'files': ['harbor.mp4'], 'duration': 4, 'transcribe': False}).encode())
+    assert waiting['queued'] == 1, waiting
+    cdp.js(f'document.querySelector("#jobSelect").value = ""; location.hash = "{waiting["job"]}"')
+    cdp.call('Page.reload')
+    cdp.wait('document.body.dataset.ready === "true" && !document.querySelector("#queueBox").hidden', label='queue panel')
+    assert cdp.js('document.querySelector("#jobState").textContent') == 'queued #1'
+    cdp.shot(shots / 'desktop-10-queue.png')
+    cdp.click('#queueList li:last-child .btn')
+    cdp.wait('document.querySelector("#queueBox").hidden', label='removed from queue')
+    cdp.js(f'(() => {{ const s = document.querySelector("#jobSelect"); s.value = "{auto}"; s.dispatchEvent(new Event("change")); }})()')
+    cdp.wait(f'location.hash === "#{auto}"', label='back to the running job')
+    print('  render queue ok')
     time.sleep(0.3)
     cdp.shot(shots / 'desktop-10-stage-running.png')
     cdp.wait('!!document.querySelector("#outputsBar a.dl")', timeout=300, label='outputs')
@@ -367,9 +394,11 @@ def run(cdp, base, studio, clips, shots):
     time.sleep(1.0)
     cdp.shot(shots / 'desktop-11-rendered.png')
     cdp.click('#liveModeBtn')
-    assert f'{auto}.preview.mp4' in api(f'/api/jobs/{auto}')['outputs']
+    assert f'{auto}.mp4' in api(f'/api/jobs/{auto}')['outputs']
 
     # Claude mode stays blocked until consent is ticked (no run is started here).
+    cdp.click('[data-lib="media"]')
+    cdp.click('.media[data-name="harbor.mp4"] .pick input')      # the reload above cleared the selection
     cdp.click('[data-lib="assemble"]')
     if not cdp.js('document.querySelector("input[value=claude]").disabled'):
         cdp.js('document.querySelector("input[value=claude]").click()')
@@ -470,8 +499,8 @@ def run(cdp, base, studio, clips, shots):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--shots', type=Path, default=Path(tempfile.gettempdir()) / 'zimi-ui-shots')
-    parser.add_argument('--chrome', default=shutil.which('google-chrome') or '/usr/bin/google-chrome')
+    parser.add_argument('--shots', type=Path, default=Path(tempfile.gettempdir()) / 'vidrok-ui-shots')
+    parser.add_argument('--chrome', default=os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or '/usr/bin/google-chrome')
     args = parser.parse_args()
     if not Path(args.chrome).exists() or not shutil.which('ffmpeg'):
         print('SKIP: Chrome or ffmpeg missing')
@@ -491,7 +520,7 @@ def main():
         server = subprocess.Popen([sys.executable, '-m', 'studio.cli', 'serve', '--port', str(port)], cwd=studio, stdout=log, stderr=log)
         profile = tmp / 'profile'
         chrome = subprocess.Popen([args.chrome, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={profile}',
-                                   '--no-first-run', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
+                                   '--no-first-run', *(['--no-sandbox'] if hasattr(os, 'geteuid') and os.geteuid() == 0 else []), '--disable-gpu', '--hide-scrollbars', '--mute-audio',
                                    '--autoplay-policy=no-user-gesture-required', 'about:blank'],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cdp = None
