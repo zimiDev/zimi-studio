@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -121,6 +122,8 @@ def main(argv=None):
             print(json.dumps([{k: m.get(k) for k in ('name', 'kind', 'duration', 'width', 'height', 'audio')}
                               for m in server.media_list()], indent=2, ensure_ascii=False))
         elif args.cmd == 'motion':
+            if e.INPUT.exists() and not os.access(e.INPUT, os.W_OK):
+                raise ValueError('Motion generates clips in input/. Use the writable editor service or native CLI; the offline renderer keeps input read-only.')
             return run_new(server.validate_motion({
                 'lines': args.line, 'cta': args.cta, 'palette': args.palette, 'sound': args.sound, 'beat': args.beat,
                 'language': args.language, 'format': args.format, 'quality': args.quality}))

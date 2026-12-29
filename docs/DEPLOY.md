@@ -18,7 +18,7 @@ docker compose --profile editor up --build -d editor    # or: make docker-up
 docker compose --profile editor down                    # or: make docker-down
 docker compose run --rm renderer styles                 # offline one-shot CLI, no network
 ```
-The mounted folders must be writable by uid 1000. Limits: `ZIMI_MEM` (4g), `ZIMI_CPUS` (4), `ZIMI_TMP` (1g).
+Motion generation writes new clips into `input/`, so run it through the editor service (`docker compose --profile editor exec -T editor python -m studio.cli motion --line 'Example' --sound none`) or the native CLI. The offline renderer keeps `input/` read-only and can re-render an existing project with `docker compose run --rm renderer render JOB`. The mounted writable folders must be writable by uid 1000. Limits: `ZIMI_MEM` (4g), `ZIMI_CPUS` (4), `ZIMI_TMP` (1g).
 
 The base image is `python:3.12-slim` by tag; pin its digest after pulling it if you need reproducible builds.
 The `Ubuntu` font named by some presets is not in Debian main, so the renderer's fallback font is used there.
@@ -33,8 +33,7 @@ docker run --rm -v "$PWD/library:/app/library" --entrypoint python zimi-studio-p
 The editor itself cannot download models (no egress).
 
 ## Verification the operator must run
-Docker files have been checked statically only (`docker compose config` and `scripts/security_check.py`).
-Build and runtime have **not** been tested.
+The [Docker runtime workflow](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml) checks the default Linux build, loopback editor, isolation probes, read-only renderer and synthetic silent rendering. Check the latest run before relying on it. Optional Whisper, real footage, Docker Desktop and Claude mode are outside this workflow.
 ```bash
 docker compose --profile editor up --build -d editor
 curl -fsS http://127.0.0.1:8765/api/health                 # must succeed

@@ -26,7 +26,16 @@ docker compose --profile editor exec -T editor python -c 'import socket; exec("t
 # Offline CLI and actual silent synthetic motion render; no music, real credentials or user footage.
 docker compose run --rm renderer styles > /tmp/zimi-styles.json
 python -c 'import json; assert json.load(open("/tmp/zimi-styles.json"))'
-docker compose run --rm renderer motion --line "Docker smoke test" --sound none --beat 2.2 --language en --quality preview | tee /tmp/zimi-render.log
+if docker compose run --rm renderer motion --line "Must refuse read-only input" --sound none > /tmp/zimi-ro.log 2>&1; then
+  echo "Read-only renderer unexpectedly accepted motion generation" >&2; exit 1
+fi
+grep -q 'Motion generates clips in input/' /tmp/zimi-ro.log
+# Motion generates source clips, so use the writable editor; the renderer re-renders them offline.
+docker compose --profile editor exec -T editor python -m studio.cli motion --line "Docker smoke test" --sound none --beat 2.2 --language en --quality preview | tee /tmp/zimi-motion.log
+grep -q 'QA: PASS' /tmp/zimi-motion.log
+job=$(awk '/^job [a-f0-9]+$/{print $2; exit}' /tmp/zimi-motion.log)
+test -n "$job"
+docker compose run --rm renderer render "$job" --quality preview | tee /tmp/zimi-render.log
 grep -q 'QA: PASS' /tmp/zimi-render.log
 # Only assert media actually exists and is independently inspectable on host.
 out=$(find output -type f -name '*.mp4' -print -quit)

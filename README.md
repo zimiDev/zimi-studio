@@ -142,7 +142,7 @@ These captures come from one real, unedited Claude Code run (`claude --agent dir
 **Not verified or limited:**
 - macOS has not been tested;
 - GPU encoders (NVENC, VAAPI, QSV) are unverified; rendering uses the CPU;
-- Docker build and runtime are unverified;
+- Docker default Linux runtime is covered by the [Docker verification workflow](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml); check its latest result. Optional Whisper and Docker Desktop are not covered;
 - Windows is not supported;
 - auto-edit quality is heuristic: moment selection, cropping and captions can be wrong, so review every video;
 - the agents' render review loop works only in interactive `claude` sessions, not in the web UI's Claude mode;
