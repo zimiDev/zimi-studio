@@ -69,7 +69,7 @@ Each 0-5: hook (first 1.5 s), story clarity without sound, pace/retention, frami
 - **copywriter (new):** post caption, CTA and cover text need the finished timeline and a different rulebook (claim grounding) than hook selection, and can then be the only writer of meta.
 - **brand (new):** applying a brand kit is conditional and narrow; kept separate so visual/motion do not guess brand ids. It runs only when a brand id is supplied.
 - **renderer:** kept but rarely used. The worker renders; the agent can only queue a preview request.
-- Ownership by field (editor: timings, speed, transitions; visual: framing, overlays; motion: text, scale keyframes, movement effects; colorist: look effects; captions; audio; copywriter: meta) keeps parallel phases from overwriting each other. `timeline.apply_op` locks per process only; edits made in the browser at the same time as an agent session are not locked across processes.
+- Ownership by field (editor: timings, speed, transitions; visual: framing, overlays; motion: text, scale keyframes, movement effects; colorist: look effects; captions; audio; copywriter: meta) keeps parallel phases from overwriting each other. `timeline.apply_op` also takes a file lock, so edits from several processes (browser, worker, MCP servers) are applied one after another and none is lost.
 - No web access, shell or file tools for any agent in headless runs.
 
 ## Skills (92)

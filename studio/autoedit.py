@@ -46,6 +46,9 @@ HESITATIONS = {'um', 'umm', 'uh', 'uhh', 'uhm', 'erm', 'hmm', 'mmm', 'eee', 'э'
 NOISY_SNR = 30.0        # dB between speech and the noise floor under which the speech bus is denoised
 CONNECTORS = {'and', 'but', 'so', 'because', 'then', 'also', 'or', 'however', 'lekin', 'ammo', 'va',
               'chunki', 'keyin', 'biroq', 'но', 'и', 'а', 'или', 'потому', 'поэтому', 'затем', 'однако'}
+# Replies that make a flat first word: "Yeah, definitely.", "Okay, so ..."
+REPLIES = {'yeah', 'yes', 'yep', 'ok', 'okay', 'well', 'right', 'sure', 'hello', 'hi', 'hey', 'thanks', 'ha', "xo'sh", 'mayli',
+           'да', 'ну', 'так', 'окей', 'ладно', 'привет'}
 REFERENTIAL = {'this', 'that', 'it', 'these', 'those', 'he', 'she', 'they', 'bu', 'shu', 'u', 'ular',
                'это', 'этот', 'он', 'она', 'они'}
 QUESTION_WORDS = {'how', 'why', 'what', 'who', 'when', 'did', 'nega', 'qanday', 'nima', 'qachon', 'kim',
@@ -300,6 +303,9 @@ def _hook_score(u):
     if toks and toks[0] in REFERENTIAL:
         s -= 0.7
         why.append('opens with a reference word (penalised)')
+    if toks and toks[0] in REPLIES:
+        s -= 1.5
+        why.append('opens with a reply word (penalised)')
     return round(s, 3), why
 
 
@@ -339,6 +345,14 @@ def _select(units, target, limitations):
 
     chosen = [hook] if hook else []
     total = _unit_duration(hook) if hook else 0.0
+    if hook and hook['text'].rstrip().endswith('?'):      # a question that opens the video must be answered in it
+        answer = neighbour(hook, 1)
+        while answer and answer['words'] and answer['text'].rstrip().endswith('?'):
+            answer = neighbour(answer, 1)
+        if answer and answer['words'] and total + _unit_duration(answer) <= limit:
+            answer['reasons'].append('answers the opening question')
+            chosen.append(answer)
+            total += _unit_duration(answer)
     for u in sorted(usable, key=lambda u: (-u['score'], u['file_index'], u['start'])):
         if total >= target * 0.95:
             break

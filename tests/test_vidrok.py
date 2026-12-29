@@ -70,6 +70,17 @@ class Editing(Base):
         self.assertIn('three days', spoken)
         self.assertIn("ya'ni", spoken)              # a real word, not only a filler: kept inside a sentence
 
+    def test_opening_question_is_answered_and_replies_do_not_open(self):
+        tone_clip(self.inp / 'ask.mp4', 40, [(1, 38)], size='320x240')
+        said = {'language': 'en', 'segments': [
+            sentence(1.0, 'Yeah, why did 3 cameras fail?'), sentence(6.0, 'How do you film in 10 degrees below zero?'),
+            sentence(12.0, 'We keep every battery inside our jackets.'), sentence(20.0, 'Never always best secret truth 5 mistake one two three.'),
+            sentence(28.0, 'Another strong 7 number sentence with the best secret truth.')]}
+        report = autoedit.assemble('e' * 12, ['ask.mp4'], target=7, transcripts={'ask.mp4': said})
+        text = {u['id']: u['text'] for u in report['units']}
+        self.assertEqual([text[i] for i in report['timeline']['order']][:2],
+                         ['How do you film in 10 degrees below zero?', 'We keep every battery inside our jackets.'])
+
     def test_music_and_image_are_used_with_footage(self):
         ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=220:duration=4', self.inp / 'song.mp3')
         ffmpeg('-f', 'lavfi', '-i', 'color=red:s=200x100', '-frames:v', '1', self.inp / 'logo.png')

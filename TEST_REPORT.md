@@ -1,4 +1,40 @@
-# Verification report: v0.3 (2026-12-28)
+# Verification report: VIDROK 1.0.0 (2026-12-29)
+
+Status: **release candidate**. Everything below passed except the Claude agent session, which was not run.
+
+| Check | Where | Result |
+|---|---|---|
+| Unit, integration, rendering, security | Python 3.10 and 3.13 on Ubuntu (CI) and 3.13 locally | 165 run, 164 passed, 1 skipped (needs a local speech model) |
+| Browser end to end, 1440×900, 1024×768, 390×844 | Chrome (CI and local) | PASS, zero console errors |
+| Docker build, render inside, non-root, read-only, no egress | CI | PASS |
+| Real footage to finished video | CI | PASS, details below |
+| **Live Claude agents** | - | **NOT RUN for 1.0**: Claude Code was not signed in where this was tested |
+
+## Real footage
+`scripts/real_footage_test.py` with 150 s of an unedited NASA interview feed and 24 s of NASA B-roll (public domain),
+faster-whisper `small`, 4 CPU cores, FFmpeg 8.0.1. Local pipeline, no Claude agents. Measured before the last change to hook selection;
+CI repeats it on every push and keeps the video as the `real-footage-video` artifact.
+
+| | |
+|---|---|
+| Output | 28.3 s, 1080×1920 H.264, 25.9 MB |
+| Edit | 4 clips, 3 B-roll shots, 21 captions, 2 transitions, 1 moving crop, speech denoised |
+| Loudness | -14.1 LUFS, true peak -1.4 dBTP |
+| Captions against a new transcription of the finished video | 99.5% |
+| Time | 180 s in total: 64 s analysis and transcription, 115 s render |
+| Footage analysis alone | 26.3 s, was 41.6 s before 1.0 |
+
+The caption figure compares two runs of the same speech model. It shows that captions match the delivered sound; it is not a measure of
+how well the model understands speech.
+
+## Not verified
+- Claude agents on 1.0, and their editing quality on real footage. Last recorded live runs: v0.3 below and the 0.4 session in the README.
+- The look of the real-footage video by a person: framing, title and transition taste.
+- Uzbek and Russian speech accuracy, macOS, GPU encoders, Instagram Graph API with a real account. Windows is not supported.
+
+---
+
+# Earlier report: v0.3 (2026-12-28)
 
 ## Environment
 Linux, 8 cores, 14 GB RAM, Python 3.14.4, and FFmpeg 8.0.1 (libx264, libass, xfade, loudnorm).

@@ -1,6 +1,8 @@
 <p align="right"><a href="README.uz.md">🇺🇿 O'zbekcha</a></p>
 
-<h1 align="center">ZIMI Studio</h1>
+<p align="center"><img src="docs/assets/vidrok-logo.png" alt="VIDROK" width="260"></p>
+
+<h1 align="center">VIDROK</h1>
 
 <p align="center"><b>A local video studio for Reels: drop in raw footage or a few lines of text, get a finished MP4.</b></p>
 
@@ -11,9 +13,9 @@
   <img alt="Works with Claude Code" src="https://img.shields.io/badge/works%20with-Claude%20Code-orange.svg">
 </p>
 
-<p align="center"><img src="docs/assets/studio-view.png" alt="ZIMI Studio view: agent list, operations console, preview and multi-track timeline (synthetic demo footage)" width="100%"></p>
+<p align="center"><img src="docs/assets/studio-view.png" alt="VIDROK view: media, preview, agents and multi-track timeline after a local edit (synthetic demo footage)" width="100%"></p>
 
-Version 0.4.0. See the [changelog](CHANGELOG.md).
+Version 1.0.0 (formerly ZIMI Studio). See the [changelog](CHANGELOG.md). The `./zimi` command, the `zimi` MCP server and `ZIMI_*` settings keep working.
 
 ## What it does
 
@@ -39,7 +41,7 @@ cd zimi-studio
 #    http://127.0.0.1:8765
 ```
 
-Put your video, image or music files into the `input/` folder, or upload them in the browser.
+Drop your videos (and your own music or images) anywhere on the page, choose **Make my video**, say where you will post it, and download the MP4. More videos can wait in the render queue. Files in the `input/` folder show up too.
 
 For local transcription (captions from speech), start with `./start.sh --with-whisper`. It needs network access once; the model is about 460 MB.
 
@@ -67,16 +69,16 @@ No Claude needed. Results go to `output/`.
 
 ```bash
 # Text-to-motion reel (repeat --line, one per scene)
-./zimi motion --line "2026 is over." --line "Ready for 2027?" --cta "Follow for more" --language en
+./vidrok motion --line "2026 is over." --line "Ready for 2027?" --cta "Follow for more" --language en
 
 # Assemble one video from files in input/
-./zimi assemble my-clip.mp4 --duration 30
+./vidrok assemble my-clip.mp4 --duration 30
 
-# Status and QA of a project (job ids are listed by: ./zimi projects)
-./zimi status <job-id>
+# Status and QA of a project (job ids are listed by: ./vidrok projects)
+./vidrok status <job-id>
 ```
 
-Renders are preview quality by default; add `--quality full` for full resolution. All options: `./zimi --help` and `./zimi <command> --help`.
+Renders are preview quality by default; add `--quality full` for full resolution. All options: `./vidrok --help` and `./vidrok <command> --help`.
 
 ## Requirements
 
@@ -89,7 +91,7 @@ No other Python packages are needed.
 
 ## Docker
 
-`make docker-up` runs the offline editor (no Claude inside the container). **The Docker build and runtime are not verified.** See [docs/DEPLOY.md](docs/DEPLOY.md).
+`make docker-up` runs the offline editor (no Claude inside the container). CI builds the image, renders a video inside it and checks that it is non-root, read-only and has no way out to the Internet. The container runs as user 1000, which must be able to write to `input/`, `output/`, `projects/` and `library/`. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## How the agents work
 
@@ -134,13 +136,16 @@ These captures come from one real, unedited Claude Code run (`claude --agent dir
 ## Honest status
 
 **Verified** (Linux):
-- the automated unit and integration tests, including the MCP server over stdio and the `zimi` CLI;
-- in the [v0.3 report](TEST_REPORT.md): browser end-to-end tests on desktop, tablet and mobile sizes, and a live multi-agent Claude session on synthetic footage.
+- the automated unit, integration and rendering tests, including the MCP server over stdio and the command line;
+- browser tests in Chrome at desktop, tablet and mobile sizes, with drag and drop and the render queue;
+- the Docker build, a render inside it and its isolation;
+- a [real-footage test](scripts/real_footage_test.py) in CI: 174 s of public-domain NASA footage becomes a 28 s 1080×1920 video, and a new transcription of the finished file matches its captions by 99.5% (English). See the [test report](TEST_REPORT.md);
+- in the [v0.3 report](TEST_REPORT.md): a live multi-agent Claude session on synthetic footage.
 
 **Not verified or limited:**
 - macOS has not been tested;
 - GPU encoders (NVENC, VAAPI, QSV) are unverified; rendering uses the CPU;
-- Docker build and runtime are unverified;
+- the Claude agents were **not** re-run for 1.0: their last recorded live runs are from 0.3 and 0.4;
 - Windows is not supported;
 - auto-edit quality is heuristic: moment selection, cropping and captions can be wrong, so review every video;
 - the agents' render review loop works only in interactive `claude` sessions, not in the web UI's Claude mode;
@@ -155,4 +160,4 @@ More docs: [architecture](docs/ARCHITECTURE.md), [HTTP API](docs/API.md), [workf
 
 ## License
 
-[MIT](LICENSE). ZIMI Studio is an independent project; it is not affiliated with or endorsed by Anthropic or Instagram. You need your own Claude Code access to use the agents.
+[MIT](LICENSE). VIDROK is an independent project; it is not affiliated with or endorsed by Anthropic or Instagram. You need your own Claude Code access to use the agents.

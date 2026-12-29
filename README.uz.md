@@ -1,6 +1,8 @@
 <p align="right"><a href="README.md">English</a></p>
 
-<h1 align="center">ZIMI Studio</h1>
+<p align="center"><img src="docs/assets/vidrok-logo.png" alt="VIDROK" width="260"></p>
+
+<h1 align="center">VIDROK</h1>
 
 <p align="center"><b>Reels uchun kompyuteringizda ishlaydigan video studiya: xom video yoki bir necha qator matn bering, tayyor MP4 oling.</b></p>
 
@@ -11,9 +13,9 @@
   <img alt="Claude Code bilan ishlaydi" src="https://img.shields.io/badge/works%20with-Claude%20Code-orange.svg">
 </p>
 
-<p align="center"><img src="docs/assets/studio-view.png" alt="ZIMI Studio ko'rinishi: agentlar, amallar oynasi, ko'rik va timeline (sun'iy demo video)" width="100%"></p>
+<p align="center"><img src="docs/assets/studio-view.png" alt="VIDROK ko'rinishi: agentlar, amallar oynasi, ko'rik va timeline (sun'iy demo video)" width="100%"></p>
 
-Versiya 0.4.0. O'zgarishlar: [CHANGELOG.md](CHANGELOG.md).
+Versiya 1.0.0. O'zgarishlar: [CHANGELOG.md](CHANGELOG.md).
 
 ## Nimalar qila oladi
 
@@ -39,7 +41,7 @@ cd zimi-studio
 #    http://127.0.0.1:8765
 ```
 
-Video, rasm yoki musiqa fayllarini `input/` papkasiga tashlang yoki brauzer orqali yuklang.
+Videolarni (xohlasangiz, o'z musiqangiz va rasmlaringizni ham) sahifaning istalgan joyiga tashlang, **Make my video** tugmasini bosing, qayerga joylashingizni tanlang va tayyor MP4 ni yuklab oling. Boshqa videolar navbatda kutib turadi. `input/` papkasidagi fayllar ham ko'rinadi.
 
 Nutqdan subtitr yasash uchun `./start.sh --with-whisper` bilan ishga tushiring. Bir marta internet kerak, model taxminan 460 MB.
 
@@ -67,16 +69,16 @@ Claude shart emas. Natijalar `output/` papkasiga tushadi.
 
 ```bash
 # Matndan video (--line ni har bir sahna uchun takrorlang)
-./zimi motion --line "2026 tugadi." --line "Rejalar tayyormi?" --cta "Obuna bo'ling" --language uz
+./vidrok motion --line "2026 tugadi." --line "Rejalar tayyormi?" --cta "Obuna bo'ling" --language uz
 
 # input/ dagi fayllardan bitta video yig'ish
-./zimi assemble mening-videom.mp4 --duration 30
+./vidrok assemble mening-videom.mp4 --duration 30
 
-# Loyiha holati va sifat tekshiruvi (ID larni ko'rish: ./zimi projects)
-./zimi status <job-id>
+# Loyiha holati va sifat tekshiruvi (ID larni ko'rish: ./vidrok projects)
+./vidrok status <job-id>
 ```
 
-Odatda render "preview" sifatida chiqadi; to'liq sifat uchun `--quality full` qo'shing. Barcha parametrlar: `./zimi --help` va `./zimi <buyruq> --help`.
+Odatda render "preview" sifatida chiqadi; to'liq sifat uchun `--quality full` qo'shing. Barcha parametrlar: `./vidrok --help` va `./vidrok <buyruq> --help`.
 
 ## Talablar
 
@@ -89,7 +91,7 @@ Boshqa Python paketlari kerak emas.
 
 ## Docker
 
-`make docker-up` oflayn muharrirni ishga tushiradi (konteyner ichida Claude yo'q). **Docker yig'ilishi va ishlashi tekshirilmagan.** Batafsil: [docs/DEPLOY.md](docs/DEPLOY.md).
+`make docker-up` oflayn muharrirni ishga tushiradi (konteyner ichida Claude yo'q). CI obrazni yig'adi, ichida video render qiladi va internetga chiqish yo'qligini tekshiradi. Batafsil: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Agentlar qanday ishlaydi
 
@@ -134,13 +136,14 @@ Quyidagi suratlar bitta haqiqiy, tahrirlanmagan Claude Code sessiyasidan olingan
 ## Rostini aytganda
 
 **Tekshirilgan** (Linux):
-- avtomatik testlar, jumladan MCP serveri (stdio) va `zimi` buyruqlari;
+- avtomatik testlar, jumladan MCP serveri (stdio) va buyruqlar qatori;
+- kompyuter, planshet va telefon o'lchamlarida brauzer testlari, Docker, hamda haqiqiy NASA videosidan 1080×1920 video yasash testi;
 - [v0.3 hisobotida](TEST_REPORT.md): kompyuter, planshet va telefon o'lchamlarida brauzer testlari hamda sun'iy videoda jonli ko'p agentli Claude sessiyasi.
 
 **Tekshirilmagan yoki cheklangan:**
 - macOS sinab ko'rilmagan;
 - GPU enkoderlar (NVENC, VAAPI, QSV) tekshirilmagan, render protsessorda bajariladi;
-- Docker tekshirilmagan;
+- Claude agentlari 1.0 uchun qayta sinalmagan: oxirgi jonli sessiyalar 0.3 va 0.4 versiyalarida bo'lgan;
 - Windows qo'llab-quvvatlanmaydi;
 - avtomatik montaj sifati evristik: lahza tanlash, kadrlash va subtitrda xato bo'lishi mumkin, har bir videoni ko'rib chiqing;
 - agentlarning renderni qayta ko'rib tuzatish sikli faqat interaktiv `claude` sessiyasida ishlaydi;
@@ -153,4 +156,4 @@ Xato haqida xabar va pull requestlar xush kelibsiz. [CONTRIBUTING.md](CONTRIBUTI
 
 ## Litsenziya
 
-[MIT](LICENSE). ZIMI Studio mustaqil loyiha; Anthropic yoki Instagram bilan bog'liq emas va ular tomonidan ma'qullanmagan. Agentlar uchun o'zingizning Claude Code ruxsatingiz kerak.
+[MIT](LICENSE). VIDROK mustaqil loyiha; Anthropic yoki Instagram bilan bog'liq emas va ular tomonidan ma'qullanmagan. Agentlar uchun o'zingizning Claude Code ruxsatingiz kerak.
