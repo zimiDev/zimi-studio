@@ -88,7 +88,11 @@ def main():
     run = subprocess.run([str(ROOT / 'vidrok'), 'assemble', *SOURCES, '--duration', str(args.duration), '--quality', 'full', '--language', 'en'], cwd=ROOT)
     total = round(time.time() - started, 1)
     job = next((n for n in {p.name for p in e.PROJECTS.glob('*')} - before if re.fullmatch('[a-f0-9]{12}', n)), None)
-    assert run.returncode == 0 and job, f'vidrok assemble failed ({run.returncode})'
+    if run.returncode or not job:
+        for path in [*(e.PROJECTS / (job or 'none')).glob('*.json*'), *e.OUTPUT.glob(f'{job}.*')]:
+            shutil.copy(path, args.out)         # keep the evidence
+        print(f'FAIL: vidrok assemble ended with {run.returncode}')
+        return 1
 
     events = [json.loads(x) for x in (e.PROJECTS / job / 'events.jsonl').read_text().splitlines()]
     stages, begun = {}, {}

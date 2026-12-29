@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
-from studio import analysis, autoedit, claude_bridge, jobs, reframe, runner, server, timeline
+from studio import analysis, autoedit, claude_bridge, jobs, reframe, render, runner, server, timeline
 from studio import engine as e
 from tests.test_automation import Base, ffmpeg, sentence, tone_clip
 from tests.test_http import HttpApi
@@ -95,6 +95,22 @@ class Editing(Base):
         self.assertIsNone(autoedit.speech_noise(level(-65.0), []))
 
 
+class FrameMath(Base):
+    def test_many_transitions_do_not_accumulate_rounding(self):
+        ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=30:duration=60', '-pix_fmt', 'yuv420p', self.inp / 'a.mp4')
+        for overlap in (0.15, 0.117, 0.217, 0.283):          # 4.5, 3.51, 6.51 and 8.49 frames
+            job = timeline.new_id('x')[2:] * 2
+            timeline.create(job, timeline.empty(job, '9:16', 'talking-head', 'en'), {'origin': 'user'})
+            for i in range(24):
+                tl, ev = timeline.apply_op(job, {'op': 'add_clip', 'file': 'a.mp4', 'in': i, 'out': i + 1.211})
+                if i:
+                    tl, _ = timeline.apply_op(job, {'op': 'set_transition', 'id': ev['target'], 'type': 'fade', 'duration': overlap})
+            ctx = render._Ctx(job, tl, 'preview', 'cpu', None)
+            self.assertAlmostEqual(ctx.total, timeline.duration(tl), delta=0.034)
+            for got, (start, _) in zip(ctx.starts, timeline.video_layout(tl)):
+                self.assertAlmostEqual(got / render.FPS, start, delta=0.034)
+
+
 class ClaudeStatus(unittest.TestCase):
     def check(self, reply):
         with tempfile.TemporaryDirectory() as tmp:
@@ -178,7 +194,7 @@ for _name in dir(HttpApi):                          # do not repeat the inherite
 
 def load_tests(loader, tests, pattern):
     suite = unittest.TestSuite()
-    for case in (Concurrency, Analysis, Editing, ClaudeStatus, Queue):
+    for case in (Concurrency, Analysis, Editing, FrameMath, ClaudeStatus, Queue):
         suite.addTests(loader.loadTestsFromTestCase(case))
     return suite
 

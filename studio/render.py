@@ -48,7 +48,7 @@ def _check(cancel_event):
         raise Cancelled('Render cancelled')
 
 
-def _ffmpeg(args, cwd=None, cancel_event=None, progress=None, seconds=None, level='error'):
+def _ffmpeg(args, cwd=None, cancel_event=None, progress=None, seconds=None, level='error', env=None):
     """Run ffmpeg, kill it on cancel, report progress (0..1).  Returns stderr text."""
     _check(cancel_event)
     cmd = ['ffmpeg', '-hide_banner', '-nostdin', '-loglevel', level, '-nostats', '-y']
@@ -57,7 +57,8 @@ def _ffmpeg(args, cwd=None, cancel_event=None, progress=None, seconds=None, leve
     cmd += [str(a) for a in args]
     done = threading.Event()
     with tempfile.TemporaryFile() as err:
-        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE if progress else subprocess.DEVNULL, stderr=err)
+        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE if progress else subprocess.DEVNULL, stderr=err,
+                                env={**os.environ, **env} if env else None)
 
         def watch():
             while not done.is_set():
@@ -175,11 +176,13 @@ class _Ctx:
         self.frames = [max(1, round(b * FPS) - round(a * FPS)) for a, b in self.layout]
         # start frame and incoming overlap of every clip, identical for picture and sound
         self.starts, self.overlaps, total = [], [], 0
-        for i, it in enumerate(self.items):
+        for i, (it, (start, _)) in enumerate(zip(self.items, self.layout)):
             tr = it.get('transition') or {'type': 'cut', 'duration': 0}
             ov = 0
             if i and tr['type'] != 'cut':
-                ov = max(0, min(round(tr['duration'] * FPS), self.frames[i] - 1, total - 1))
+                # From the clip's own start frame, not the rounded duration: rounding every transition by itself
+                # adds up over many cuts and moves picture, sound and captions apart.
+                ov = max(0, min(total - round(start * FPS), self.frames[i] - 1, total - 1))
             self.overlaps.append(ov)
             self.starts.append(total - ov)
             total += self.frames[i] - ov
@@ -254,7 +257,7 @@ def _stabilizer(ctx, src, item, length, work):
     try:
         _ffmpeg(['-ss', item['in'], '-t', round(length, 4), '-i', src, '-an', '-vf',
                  f'vidstabdetect=shakiness={round(4 + 6 * strength)}:accuracy=12:result=shake.trf', '-f', 'null', '-'],
-                cwd=work, cancel_event=ctx.cancel)
+                cwd=work, cancel_event=ctx.cancel, env={'OMP_NUM_THREADS': '1'})   # its threads race: every run differed
         return (f'vidstabtransform=input=shake.trf:smoothing={round(6 + 34 * strength)}:optzoom=1:interpol=bicubic,'
                 'unsharp=5:5:0.4:3:3:0')
     except RuntimeError as ex:
