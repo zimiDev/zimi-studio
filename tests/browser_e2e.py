@@ -237,7 +237,7 @@ def run(cdp, base, studio, clips, shots):
     print('desktop 1440x900')
     cdp.viewport(1440, 900)
     cdp.call('Page.navigate', url=base + '/')
-    cdp.wait('document.body.dataset.ready === "true"', label='app ready')
+    cdp.wait('document.body?.dataset.ready === "true"', label='app ready')
     time.sleep(0.4)
     assert cdp.js(NO_OVERFLOW)
     cdp.shot(shots / 'desktop-1-empty.png')
@@ -376,7 +376,7 @@ def run(cdp, base, studio, clips, shots):
     assert waiting['queued'] == 1, waiting
     cdp.js(f'document.querySelector("#jobSelect").value = ""; location.hash = "{waiting["job"]}"')
     cdp.call('Page.reload')
-    cdp.wait('document.body.dataset.ready === "true" && !document.querySelector("#queueBox").hidden', label='queue panel')
+    cdp.wait('document.body?.dataset.ready === "true" && document.querySelector("#queueBox")?.hidden === false', label='queue panel')
     assert cdp.js('document.querySelector("#jobState").textContent') == 'queued #1'
     cdp.shot(shots / 'desktop-10-queue.png')
     cdp.click('#queueList li:last-child .btn')
@@ -465,7 +465,7 @@ def run(cdp, base, studio, clips, shots):
     cdp.viewport(390, 844, mobile=True)
     cdp.call('Page.navigate', url='about:blank')
     cdp.call('Page.navigate', url=f'{base}/#{job}')
-    cdp.wait('document.body.dataset.ready === "true"', label='mobile ready')
+    cdp.wait('document.body?.dataset.ready === "true"', label='mobile ready')
     cdp.wait(f'{COUNT} === 3', label='mobile timeline')
     time.sleep(1.0)
     for tab in ('media', 'preview', 'timeline', 'agents', 'inspector'):
@@ -492,7 +492,7 @@ def run(cdp, base, studio, clips, shots):
     # Empty state on mobile (no project).
     cdp.call('Page.navigate', url='about:blank')
     cdp.call('Page.navigate', url=f'{base}/')
-    cdp.wait('document.body.dataset.ready === "true"', label='mobile empty')
+    cdp.wait('document.body?.dataset.ready === "true"', label='mobile empty')
     time.sleep(0.8)
     cdp.shot(shots / 'mobile-empty.png')
 
