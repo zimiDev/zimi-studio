@@ -124,7 +124,7 @@ class EditingToolsTest(unittest.TestCase):
         before = shake(self.render())
         self.op('set_stabilize', id=clip, strength=0.8)
         after = shake(self.render())
-        events = [json.loads(x) for x in (e.job_dir(self.job) / 'events.jsonl').read_text().splitlines()]
+        events = [json.loads(x) for x in (e.job_dir(JOB) / 'events.jsonl').read_text().splitlines()]
         fallback = [x['message'] for x in events if x['action'] == 'stabilize.fallback']
         self.assertEqual(fallback, [])
         self.assertLess(after, before * 0.5)
