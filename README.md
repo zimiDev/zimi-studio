@@ -15,6 +15,8 @@
 
 Version 0.4.0. See the [changelog](CHANGELOG.md).
 
+[![Docker runtime checks](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml/badge.svg)](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml) · [Security policy](SECURITY.md)
+
 ## What it does
 
 - **Reels from raw footage.** Finds good moments, cuts silences, reframes to 9:16, adds titles and captions, then renders.
