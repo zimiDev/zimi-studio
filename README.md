@@ -139,7 +139,7 @@ These captures come from one real, unedited Claude Code run (`claude --agent dir
 - the automated unit, integration and rendering tests, including the MCP server over stdio and the command line;
 - browser tests in Chrome at desktop, tablet and mobile sizes, with drag and drop and the render queue;
 - the Docker build, a render inside it and its isolation;
-- a [real-footage test](scripts/real_footage_test.py) in CI: 174 s of public-domain NASA footage becomes a 28 s 1080×1920 video, and a new transcription of the finished file matches its captions by 99.5% (English). See the [test report](TEST_REPORT.md);
+- a [real-footage test](scripts/real_footage_test.py) in CI: 174 s of public-domain NASA footage becomes a 29 s 1080×1920 video, and a new transcription of the finished file matches its captions by 98.8% (English). See the [test report](TEST_REPORT.md);
 - in the [v0.3 report](TEST_REPORT.md): a live multi-agent Claude session on synthetic footage.
 
 **Not verified or limited:**

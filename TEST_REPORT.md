@@ -12,17 +12,16 @@ Status: **release candidate**. Everything below passed except the Claude agent s
 
 ## Real footage
 `scripts/real_footage_test.py` with 150 s of an unedited NASA interview feed and 24 s of NASA B-roll (public domain),
-faster-whisper `small`, 4 CPU cores, FFmpeg 8.0.1. Local pipeline, no Claude agents. Measured before the last change to hook selection;
-CI repeats it on every push and keeps the video as the `real-footage-video` artifact.
+faster-whisper `small`, 4 CPU cores, FFmpeg 8.0.1. Local pipeline, no Claude agents. CI repeats it on every push and keeps the video as the `real-footage-video` artifact.
 
 | | |
 |---|---|
-| Output | 28.3 s, 1080×1920 H.264, 25.9 MB |
-| Edit | 4 clips, 3 B-roll shots, 21 captions, 2 transitions, 1 moving crop, speech denoised |
-| Loudness | -14.1 LUFS, true peak -1.4 dBTP |
-| Captions against a new transcription of the finished video | 99.5% |
-| Time | 180 s in total: 64 s analysis and transcription, 115 s render |
-| Footage analysis alone | 26.3 s, was 41.6 s before 1.0 |
+| Output | 28.9 s, 1080×1920 H.264, 27.0 MB |
+| Edit | 8 clips, 2 B-roll shots, 24 captions, 6 transitions, speech denoised |
+| Loudness | -14.0 LUFS, true peak -1.4 dBTP |
+| Captions against a new transcription of the finished video | 98.8% |
+| Time | 140 s in total: 47 s analysis and transcription, 93 s render |
+| Footage analysis alone | 20.2 s, was 33.0 s with the previous version on the same machine |
 
 The caption figure compares two runs of the same speech model. It shows that captions match the delivered sound; it is not a measure of
 how well the model understands speech.

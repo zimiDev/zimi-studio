@@ -7,7 +7,7 @@ ZIMI Studio is now **VIDROK**, with a new logo and colours. `./zimi`, the `zimi`
 - **Lost edits.** Two processes editing one project (agents, browser, worker) overwrote each other: 41 of 100 parallel edits vanished in a test. Edits now take a lock across processes.
 - **Length and sync drift.** Each transition was rounded to whole frames by itself, so an edit with many cuts came out up to 0.4 s too long, with captions and sound shifted, or failed its own check.
 - Music or images selected together with a video made the automatic edit fail. They are now used.
-- Stabilization gave a different, sometimes poor, result on every run.
+- Stabilization gave a different, sometimes poor, result on every run (about 4 in 10 were poor with FFmpeg 8). A fallback to the simpler method is now reported.
 - "Claude ready" was shown when Claude Code was installed but not signed in.
 - The browser test needed a newer FFmpeg than Ubuntu ships.
 
@@ -19,7 +19,7 @@ ZIMI Studio is now **VIDROK**, with a new logo and colours. `./zimi`, the `zimi`
 - CI jobs for the browser, Docker and real footage.
 
 ### Changed
-- Footage is decoded once instead of twice: 37% less analysis time on real footage.
+- Footage is decoded once instead of twice: about 37% less analysis time on real footage.
 - New videos render in full quality by default in the browser.
 
 ### Also new since 0.4.0

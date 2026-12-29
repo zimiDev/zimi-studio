@@ -258,7 +258,8 @@ def _stabilizer(ctx, src, item, length, work):
         _ffmpeg(['-ss', item['in'], '-t', round(length, 4), '-i', src, '-an', '-vf',
                  f'vidstabdetect=shakiness={round(4 + 6 * strength)}:accuracy=12:result=shake.trf', '-f', 'null', '-'],
                 cwd=work, cancel_event=ctx.cancel, env={'OMP_NUM_THREADS': '1'})   # its threads race: every run differed
-        return (f'vidstabtransform=input=shake.trf:smoothing={round(6 + 34 * strength)}:optzoom=1:interpol=bicubic,'
+        # `copy` gives the filter its own frames: with FFmpeg 8 it otherwise writes into ones the decoder still uses.
+        return (f'copy,vidstabtransform=input=shake.trf:smoothing={round(6 + 34 * strength)}:optzoom=1:interpol=bicubic,'
                 'unsharp=5:5:0.4:3:3:0')
     except RuntimeError as ex:
         if isinstance(ex, Cancelled):
