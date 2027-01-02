@@ -71,7 +71,7 @@ jobs:
           key: whisper-small-1
       - name: Edit real public-domain footage into a finished 1080x1920 video
         run: |
-          git worktree add ../baseline 51f78d7
+          git worktree add ../baseline 342c12a
           python scripts/real_footage_test.py --allow-network --baseline ../baseline --out real-footage
       - uses: actions/upload-artifact@v4
         if: always()
