@@ -1,4 +1,4 @@
-"""Loopback-only HTTP server for the ZIMI Studio editor. Endpoints are documented in docs/API.md.
+"""Loopback-only HTTP server for the VIDROK editor. Endpoints are documented in docs/API.md.
 
 Security model (kept from v0.2): loopback bind, Host / Origin / Sec-Fetch-Site checks on every
 request, nosniff, no-store, frame DENY, bounded bodies, strict file-name regexes, range requests,
@@ -770,9 +770,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_file(e.ROOT / 'web' / 'index.html')
         if re.fullmatch(r'/(js|css)/[a-z0-9_-]+\.(js|css)', path):
             return self.serve_file(e.ROOT / 'web' / path[1:])
-        if path == '/favicon.ico':
-            self.common_headers('image/x-icon', 204, 0)
-            return self.end_headers()
+        if path in ('/favicon.ico', '/assets/vidrok-logo.png', '/assets/vidrok-mark.png'):
+            return self.serve_file(e.ROOT / 'web' / path[1:])
         self.json({'error': 'Not found'}, 404)
 
     def api_get(self, path, query):
@@ -1112,7 +1111,7 @@ def serve(port=8765, host=None):
             recover()
         except Exception as ex:
             print(f'Job recovery failed: {safe_error(ex)}', file=sys.stderr)
-    print(f'ZIMI Studio: http://127.0.0.1:{server.server_port}', flush=True)
+    print(f'VIDROK: http://127.0.0.1:{server.server_port}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

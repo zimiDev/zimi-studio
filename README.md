@@ -1,6 +1,8 @@
 <p align="right"><a href="README.uz.md">🇺🇿 O'zbekcha</a></p>
 
-<h1 align="center">ZIMI Studio</h1>
+<p align="center"><img src="web/assets/vidrok-logo.png" alt="VIDROK" width="180"></p>
+
+<h1 align="center">VIDROK</h1>
 
 <p align="center"><b>A local video studio for Reels: drop in raw footage or a few lines of text, get a finished MP4.</b></p>
 
@@ -11,11 +13,13 @@
   <img alt="Works with Claude Code" src="https://img.shields.io/badge/works%20with-Claude%20Code-orange.svg">
 </p>
 
-<p align="center"><img src="docs/assets/studio-view.png" alt="ZIMI Studio view: agent list, operations console, preview and multi-track timeline (synthetic demo footage)" width="100%"></p>
+<p align="center"><img src="docs/assets/studio-view.png" alt="VIDROK view: agent list, operations console, preview and multi-track timeline (synthetic demo footage)" width="100%"></p>
+
+Previously known as **ZIMI Studio**. The CLI alias `./zimi`, the `studio` Python package, `zimi` MCP server, environment variables and existing project files retain their compatibility. Existing checkouts can update their Git remote without moving folders: `git remote set-url origin https://github.com/zimiDev/vidrok.git`.
 
 Version 0.4.0. See the [changelog](CHANGELOG.md).
 
-[![Docker runtime checks](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml/badge.svg)](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml) · [Security policy](SECURITY.md)
+[![Docker runtime checks](https://github.com/zimiDev/vidrok/actions/workflows/docker-runtime.yml/badge.svg)](https://github.com/zimiDev/vidrok/actions/workflows/docker-runtime.yml) · [Security policy](SECURITY.md)
 
 ## What it does
 
@@ -31,8 +35,8 @@ Version 0.4.0. See the [changelog](CHANGELOG.md).
 
 ```bash
 # 1. Clone
-git clone https://github.com/zimiDev/zimi-studio.git
-cd zimi-studio
+git clone https://github.com/zimiDev/vidrok.git
+cd vidrok
 
 # 2. Start
 ./start.sh
@@ -48,7 +52,7 @@ For local transcription (captions from speech), start with `./start.sh --with-wh
 ## Use it with Claude Code
 
 ```bash
-cd zimi-studio
+cd vidrok
 claude
 ```
 
@@ -69,16 +73,16 @@ No Claude needed. Results go to `output/`.
 
 ```bash
 # Text-to-motion reel (repeat --line, one per scene)
-./zimi motion --line "2026 is over." --line "Ready for 2027?" --cta "Follow for more" --language en
+./vidrok motion --line "2026 is over." --line "Ready for 2027?" --cta "Follow for more" --language en
 
 # Assemble one video from files in input/
-./zimi assemble my-clip.mp4 --duration 30
+./vidrok assemble my-clip.mp4 --duration 30
 
-# Status and QA of a project (job ids are listed by: ./zimi projects)
-./zimi status <job-id>
+# Status and QA of a project (job ids are listed by: ./vidrok projects)
+./vidrok status <job-id>
 ```
 
-Renders are preview quality by default; add `--quality full` for full resolution. All options: `./zimi --help` and `./zimi <command> --help`.
+Renders are preview quality by default; add `--quality full` for full resolution. All options: `./vidrok --help` and `./vidrok <command> --help`.
 
 ## Requirements
 
@@ -114,7 +118,7 @@ Agents change the project only through the local `zimi` MCP server. Every edit i
 
 ### A real session, not a mock-up
 
-These captures come from one real, unedited Claude Code run (`claude --agent director`, 47 turns, about $1.44 of usage) that turned a 10-minute film into a 30-second Reel. Every **CLAUDE** badge, cursor and console line is a recorded event from that run; nothing was staged or drawn in.
+These archived captures use the previous branding and come from one real, unedited Claude Code run (`claude --agent director`, 47 turns, about $1.44 of usage) that turned a 10-minute film into a 30-second Reel. Every **CLAUDE** badge, cursor and console line is a recorded event from that run; nothing was staged or drawn in.
 
 <p align="center"><img src="docs/assets/agents-session.gif" alt="Studio view during a real Claude agent session: events stream into the console while clips appear on the timeline" width="100%"></p>
 
@@ -142,7 +146,7 @@ These captures come from one real, unedited Claude Code run (`claude --agent dir
 **Not verified or limited:**
 - macOS has not been tested;
 - GPU encoders (NVENC, VAAPI, QSV) are unverified; rendering uses the CPU;
-- Docker default Linux runtime is covered by the [Docker verification workflow](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml); check its latest result. Optional Whisper and Docker Desktop are not covered;
+- Docker default Linux runtime is covered by the [Docker verification workflow](https://github.com/zimiDev/vidrok/actions/workflows/docker-runtime.yml); check its latest result. Optional Whisper and Docker Desktop are not covered;
 - Windows is not supported;
 - auto-edit quality is heuristic: moment selection, cropping and captions can be wrong, so review every video;
 - the agents' render review loop works only in interactive `claude` sessions, not in the web UI's Claude mode;
@@ -157,4 +161,4 @@ More docs: [architecture](docs/ARCHITECTURE.md), [HTTP API](docs/API.md), [workf
 
 ## License
 
-[MIT](LICENSE). ZIMI Studio is an independent project; it is not affiliated with or endorsed by Anthropic or Instagram. You need your own Claude Code access to use the agents.
+[MIT](LICENSE). VIDROK is an independent project; it is not affiliated with or endorsed by Anthropic or Instagram. You need your own Claude Code access to use the agents.

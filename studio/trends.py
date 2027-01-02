@@ -1,4 +1,4 @@
-"""Evidence-first trend research for ZIMI Studio Pro.
+"""Evidence-first trend research for VIDROK.
 
 Reports live in ``library/trends/<id>.json``.  Every claim is tied to dated evidence and
 pattern confidence is *computed* from that evidence, never asserted by a provider.
@@ -209,7 +209,7 @@ def _apply_rules(report):
         report['status'] = 'partial'
     else:
         report['status'] = 'unverified'
-    notes = ['Evidence URLs are stored as supplied; ZIMI does not fetch or confirm them.',
+    notes = ['Evidence URLs are stored as supplied; VIDROK does not fetch or confirm them.',
              'A small sample cannot establish a platform-wide trend.']
     if not evidence:
         notes.append('No evidence recorded: use evergreen guidance only.')

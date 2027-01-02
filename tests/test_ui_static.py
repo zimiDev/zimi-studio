@@ -19,7 +19,7 @@ class Page(HTMLParser):
         a = dict(attrs)
         if 'id' in a:
             self.ids.append(a['id'])
-        if tag in ('script', 'link'):
+        if tag in ('script', 'link') or (tag == 'img' and a.get('src')):
             self.assets.append(a.get('src') or a.get('href'))
         if 'style' in a:
             self.inline_style.append(tag)
@@ -75,6 +75,15 @@ class UiStatic(unittest.TestCase):
                 for name in (n.strip().split(' as ')[0] for n in names.split(',') if n.strip()):
                     self.assertIn(name, exported, f'{module.name}: {name} is not exported by {target}')
 
+    def test_vidrok_branding(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<title>VIDROK</title>", html)
+        self.assertIn("bootBrand", page().ids)
+        self.assertIn("/assets/vidrok-logo.png", page().assets)
+        self.assertIn("/assets/vidrok-mark.png", page().assets)
+        self.assertIn("/favicon.ico", page().assets)
+        self.assertNotIn("ZIMI Studio", html)
+
     def test_studio_view_and_motion_form(self):
         ids = set(page().ids)
         for name in ('studioBtn', 'consolePanel', 'consoleList', 'consoleState', 'motionForm', 'motionLines', 'motionCta',
@@ -92,7 +101,7 @@ class UiStatic(unittest.TestCase):
         self.assertIn("get('view') === 'studio'", (WEB / 'js' / 'studio.js').read_text(encoding='utf-8'))
 
     def test_offline_and_csp_friendly(self):
-        for path in [p for p in WEB.rglob('*') if p.is_file()]:
+        for path in [p for p in WEB.rglob('*') if p.is_file() and p.suffix in ('.html', '.css', '.js')]:
             text = path.read_text(encoding='utf-8')
             # No remote hosts anywhere. A scheme test such as /^https?:/ carries no host.
             self.assertEqual(re.findall(r'(?:https?:|wss?:)//[^\s\'")]+', text), [], path.name)

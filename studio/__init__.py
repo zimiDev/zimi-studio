@@ -1,1 +1,1 @@
-"""ZIMI Studio baseline."""
+"""VIDROK baseline."""

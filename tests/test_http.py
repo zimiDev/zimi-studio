@@ -109,7 +109,7 @@ class HttpApi(unittest.TestCase):
     def test_security_headers_and_static(self):
         status, body, response = self.request('GET', '/', raw=True)
         self.assertEqual(status, 200)
-        self.assertIn(b'ZIMI Studio', body)
+        self.assertIn(b'VIDROK', body)
         self.assertEqual(response.getheader('X-Frame-Options'), 'DENY')
         self.assertEqual(response.getheader('X-Content-Type-Options'), 'nosniff')
         self.assertEqual(response.getheader('Cache-Control'), 'no-store')
@@ -117,7 +117,14 @@ class HttpApi(unittest.TestCase):
         status, _, response = self.request('GET', '/js/app.js', raw=True)
         self.assertEqual(status, 200)
         self.assertTrue(response.getheader('Content-Type').startswith('text/javascript'))
-        for path in ('/js/../../studio/server.py', '/css/%2e%2e/%2e%2e/CLAUDE.md', '/studio/server.py'):
+        for path, mime, magic in (('/assets/vidrok-logo.png', 'image/png', b'\x89PNG'),
+                                  ('/assets/vidrok-mark.png', 'image/png', b'\x89PNG'),
+                                  ('/favicon.ico', 'image/', b'\x00\x00\x01\x00')):
+            status, body, response = self.request('GET', path, raw=True)
+            self.assertEqual(status, 200, path)
+            self.assertTrue(response.getheader('Content-Type').startswith(mime))
+            self.assertTrue(body.startswith(magic))
+        for path in ('/assets/../../studio/server.py', '/assets/secret.png', '/js/../../studio/server.py', '/css/%2e%2e/%2e%2e/CLAUDE.md', '/studio/server.py'):
             self.assertEqual(self.request('GET', path, raw=True)[0], 404, path)
 
     def test_traversal_names_and_bad_patterns(self):

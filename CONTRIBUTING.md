@@ -1,4 +1,4 @@
-# Contributing to ZIMI Studio
+# Contributing to VIDROK
 
 Thanks for helping. Keep changes small and focused.
 

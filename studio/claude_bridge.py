@@ -134,7 +134,7 @@ def build_prompt(request, inventory, analysis, transcripts, trends):
         'trend_reports': trends, 'user_trend_notes_unverified': request.get('trend_notes', ''),
     }
     return (
-        'Produce this edit for the current ZIMI job, following your director instructions.\n'
+        'Produce this edit for the current VIDROK job, following your director instructions.\n'
         'Delegate with the Agent tool, sending independent tasks in one message so they run in parallel: '
         '(1) research, trend and audio analysis; (2) scriptwriter/storyboard, then editor; '
         '(3) motion, captions and colorist; (4) copywriter; (5) qa.\n'

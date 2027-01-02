@@ -235,4 +235,4 @@ async function boot() {
   document.body.dataset.ready = 'true';
 }
 
-boot().catch(fail);
+boot().catch(fail).finally(() => { $('bootBrand').hidden = true; });

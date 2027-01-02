@@ -1,6 +1,8 @@
 <p align="right"><a href="README.md">English</a></p>
 
-<h1 align="center">ZIMI Studio</h1>
+<p align="center"><img src="web/assets/vidrok-logo.png" alt="VIDROK" width="180"></p>
+
+<h1 align="center">VIDROK</h1>
 
 <p align="center"><b>Reels uchun kompyuteringizda ishlaydigan video studiya: xom video yoki bir necha qator matn bering, tayyor MP4 oling.</b></p>
 
@@ -11,9 +13,11 @@
   <img alt="Claude Code bilan ishlaydi" src="https://img.shields.io/badge/works%20with-Claude%20Code-orange.svg">
 </p>
 
-<p align="center"><img src="docs/assets/studio-view.png" alt="ZIMI Studio ko'rinishi: agentlar, amallar oynasi, ko'rik va timeline (sun'iy demo video)" width="100%"></p>
+<p align="center"><img src="docs/assets/studio-view.png" alt="VIDROK ko'rinishi: agentlar, amallar oynasi, ko'rik va timeline (sun'iy demo video)" width="100%"></p>
 
 Versiya 0.4.0. O'zgarishlar: [CHANGELOG.md](CHANGELOG.md).
+
+Ilgari **ZIMI Studio** deb nomlangan. Mavjud `./zimi` buyrug‘i, `studio` Python paketi, `zimi` MCP serveri, muhit o‘zgaruvchilari va loyiha fayllari o‘zgarishsiz ishlaydi. Eski klon uchun `git remote set-url origin https://github.com/zimiDev/vidrok.git` buyrug‘ini ishlating.
 
 ## Nimalar qila oladi
 
@@ -29,8 +33,8 @@ Versiya 0.4.0. O'zgarishlar: [CHANGELOG.md](CHANGELOG.md).
 
 ```bash
 # 1. Yuklab oling (zimiDev o'rniga repozitoriy joylashgan akkaunt nomini yozing)
-git clone https://github.com/zimiDev/zimi-studio.git
-cd zimi-studio
+git clone https://github.com/zimiDev/vidrok.git
+cd vidrok
 
 # 2. Ishga tushiring
 ./start.sh
@@ -46,7 +50,7 @@ Nutqdan subtitr yasash uchun `./start.sh --with-whisper` bilan ishga tushiring. 
 ## Claude Code bilan ishlatish
 
 ```bash
-cd zimi-studio
+cd vidrok
 claude
 ```
 
@@ -67,16 +71,16 @@ Claude shart emas. Natijalar `output/` papkasiga tushadi.
 
 ```bash
 # Matndan video (--line ni har bir sahna uchun takrorlang)
-./zimi motion --line "2026 tugadi." --line "Rejalar tayyormi?" --cta "Obuna bo'ling" --language uz
+./vidrok motion --line "2026 tugadi." --line "Rejalar tayyormi?" --cta "Obuna bo'ling" --language uz
 
 # input/ dagi fayllardan bitta video yig'ish
-./zimi assemble mening-videom.mp4 --duration 30
+./vidrok assemble mening-videom.mp4 --duration 30
 
-# Loyiha holati va sifat tekshiruvi (ID larni ko'rish: ./zimi projects)
-./zimi status <job-id>
+# Loyiha holati va sifat tekshiruvi (ID larni ko'rish: ./vidrok projects)
+./vidrok status <job-id>
 ```
 
-Odatda render "preview" sifatida chiqadi; to'liq sifat uchun `--quality full` qo'shing. Barcha parametrlar: `./zimi --help` va `./zimi <buyruq> --help`.
+Odatda render "preview" sifatida chiqadi; to'liq sifat uchun `--quality full` qo'shing. Barcha parametrlar: `./vidrok --help` va `./vidrok <buyruq> --help`.
 
 ## Talablar
 
@@ -112,7 +116,7 @@ Agentlar loyihani faqat lokal `zimi` MCP serveri orqali o'zgartiradi. Har bir o'
 
 ### Haqiqiy sessiya, maket emas
 
-Quyidagi suratlar bitta haqiqiy, tahrirlanmagan Claude Code sessiyasidan olingan (`claude --agent director`, 47 qadam, taxminan $1.44). Agentlar unda 10 daqiqalik filmdan 30 soniyalik Reel yasadi. Har bir **CLAUDE** belgisi, kursor va konsol qatori o'sha sessiyada yozilgan haqiqiy hodisa. Hech narsa sahnalashtirilmagan va qo'shib chizilmagan.
+Quyidagi eski brenddagi arxiv suratlar bitta haqiqiy, tahrirlanmagan Claude Code sessiyasidan olingan (`claude --agent director`, 47 qadam, taxminan $1.44). Agentlar unda 10 daqiqalik filmdan 30 soniyalik Reel yasadi. Har bir **CLAUDE** belgisi, kursor va konsol qatori o'sha sessiyada yozilgan haqiqiy hodisa. Hech narsa sahnalashtirilmagan va qo'shib chizilmagan.
 
 <p align="center"><img src="docs/assets/agents-session.gif" alt="Haqiqiy Claude agentlari sessiyasi paytidagi Studio view" width="100%"></p>
 
@@ -153,4 +157,4 @@ Xato haqida xabar va pull requestlar xush kelibsiz. [CONTRIBUTING.md](CONTRIBUTI
 
 ## Litsenziya
 
-[MIT](LICENSE). ZIMI Studio mustaqil loyiha; Anthropic yoki Instagram bilan bog'liq emas va ular tomonidan ma'qullanmagan. Agentlar uchun o'zingizning Claude Code ruxsatingiz kerak.
+[MIT](LICENSE). VIDROK mustaqil loyiha; Anthropic yoki Instagram bilan bog'liq emas va ular tomonidan ma'qullanmagan. Agentlar uchun o'zingizning Claude Code ruxsatingiz kerak.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ZIMI Studio command line: ./zimi --help
+# VIDROK legacy-compatible command line: ./zimi --help
 cd "$(dirname "$0")" || exit 1
 PY=python3
 [ -x .venv/bin/python ] && PY=.venv/bin/python

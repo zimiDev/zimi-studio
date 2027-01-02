@@ -1,4 +1,4 @@
-# ZIMI Studio — project instructions
+# VIDROK — project instructions
 This is a local-first video production workspace. Keep it isolated from other repositories, home credentials and private services. Read docs/WORKFLOW.md and use the project skills under .claude/skills.
 
 For "assemble", "montaj qil", "Instagram uchun mosla", use /assemble-reels and delegate relevant project subagents (roster: docs/AGENTS.md). Use only the agents the task needs.

@@ -21,7 +21,7 @@ from .catalog import list_styles
 
 
 def parser():
-    p = argparse.ArgumentParser(prog='zimi', description='ZIMI Studio: local video editor (Python + FFmpeg).')
+    p = argparse.ArgumentParser(prog='vidrok', description='VIDROK: local video editor (Python + FFmpeg).')
     sub = p.add_subparsers(dest='cmd', required=True, metavar='command')
 
     def quality(a):

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Rebranded to **VIDROK**: approved logo, favicon, startup/loading experience, editor identity, documentation, and new `./vidrok` CLI alias. Existing integrations retain their identifiers.
 - **Freeze frame** (`freeze_frame`), **smooth slow motion** (`set_speed` with `smooth`), **stabilization** (`set_stabilize`).
 - **J and L cuts** (`set_audio_offset`): sound leads or trails its picture.
 - **Chroma key** for V2 overlays (`set_chroma_key`), with a matte taken before the grade and spill removal.

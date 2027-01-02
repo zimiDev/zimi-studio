@@ -50,7 +50,7 @@ SESSION_TOOLS = ('list_projects', 'create_project', 'open_project', 'render', 'j
 NO_PROJECT = frozenset(SESSION_TOOLS) | {'list_media', 'list_styles', 'list_presets', 'generate_motion_scenes',
                                         'get_frames', 'get_scene_frames', 'get_footage_report', 'sync_clips'}
 NO_PROJECT_MESSAGE = 'No project is open. Call create_project, or list_projects and then open_project.'
-INSTRUCTIONS = ('Interactive ZIMI Studio session. Create or open a project, edit it with the tools, call render, '
+INSTRUCTIONS = ('Interactive VIDROK session. Create or open a project, edit it with the tools, call render, '
                 'poll job_status until it is done or failed, look at the result with get_render_frames, '
                 'then report get_outputs and the QA result exactly. '
                 'Offer studio_url so the user can watch. Never claim an export without job_status showing it.')

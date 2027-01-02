@@ -1,4 +1,4 @@
-# ZIMI Studio v0.4: architecture contract
+# VIDROK v0.4: architecture contract
 
 This file is the shared contract between modules. Change a signature here first, then in code.
 All code is Python ≥ 3.10 standard library + FFmpeg. Optional: `faster-whisper` (transcription).

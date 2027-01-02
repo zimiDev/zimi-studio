@@ -1,5 +1,5 @@
 #!/bin/sh
-# ZIMI Studio Pro: one-command native startup. Binds 127.0.0.1 unless explicitly exposed.
+# VIDROK: one-command native startup. Binds 127.0.0.1 unless explicitly exposed.
 set -eu
 cd "$(dirname "$0")"
 
