@@ -8,7 +8,7 @@ serve: up
 docker-up:
 	mkdir -p input output projects library/brands library/templates library/trends
 	docker compose --profile editor up --build -d editor
-	@echo "ZIMI Studio: http://127.0.0.1:8765"
+	@echo "VIDROK: http://127.0.0.1:8765"
 docker-down:
 	docker compose --profile editor down
 test:

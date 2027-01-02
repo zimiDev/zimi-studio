@@ -1,9 +1,9 @@
-/* ZIMI Studio visual language: ink surfaces, hairlines, one citron accent, per-agent colour. */
+/* VIDROK visual language: ink surfaces, hairlines, one teal accent, per-agent colour. */
 :root {
   --ink: #0b0c10; --s1: #121318; --s2: #181a21; --s3: #21232d; --s4: #2b2e3a;
   --line: rgba(232, 236, 255, .09); --line-2: rgba(232, 236, 255, .17);
   --text: #edeef5; --mute: #a5a9bb; --faint: #888da1;
-  --accent: #d4f25a; --accent-ink: #171b05; --danger: #ff8f87; --good: #8fe3ae; --warn: #f1c46b;
+  --accent: #2ce6cc; --accent-ink: #071a16; --danger: #ff8f87; --good: #8fe3ae; --warn: #f1c46b;
   --r: 8px; --r-s: 6px;
   --ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Inter", "Ubuntu", sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Ubuntu Mono", Menlo, monospace;
@@ -30,7 +30,7 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line-2); border-radius: 4p
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
-.btn.primary:hover:not(:disabled) { background: #e3ff72; }
+.btn.primary:hover:not(:disabled) { background: #61f3dc; }
 .btn.primary:disabled { background: var(--s3); color: var(--mute); opacity: .75; }
 .btn.danger { color: var(--danger); border-color: rgba(255, 143, 135, .4); }
 .btn.ghost { background: transparent; border-color: transparent; }
@@ -38,7 +38,7 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line-2); border-radius: 4p
 .btn.icon { width: 32px; padding: 0; }
 .btn.small.icon { width: 26px; }
 .btn.wide { width: 100%; }
-.btn[aria-pressed="true"] { color: var(--accent); background: rgba(212, 242, 90, .1); }
+.btn[aria-pressed="true"] { color: var(--accent); background: rgba(44, 230, 204, .1); }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea {
   width: 100%; min-width: 0; background: var(--ink); border: 1px solid var(--line); border-radius: var(--r-s); padding: 6px 8px; min-height: 32px; }
@@ -64,3 +64,6 @@ input[type="range"] { accent-color: var(--accent); }
 .toast { position: fixed; z-index: 90; left: 50%; bottom: 20px; translate: -50% 0; max-width: min(560px, calc(100vw - 32px)); padding: 10px 14px; background: var(--s3); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
 .toast[data-kind="error"] { border-color: var(--danger); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
+
+.boot-brand { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 14px; background: var(--ink); color: var(--mute); pointer-events: none; }
+.boot-brand img { width: 120px; height: 120px; border-radius: 12px; }

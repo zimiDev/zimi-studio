@@ -33,7 +33,7 @@ docker run --rm -v "$PWD/library:/app/library" --entrypoint python zimi-studio-p
 The editor itself cannot download models (no egress).
 
 ## Verification the operator must run
-The [Docker runtime workflow](https://github.com/zimiDev/zimi-studio/actions/workflows/docker-runtime.yml) checks the default Linux build, loopback editor, isolation probes, read-only renderer and synthetic silent rendering. Check the latest run before relying on it. Optional Whisper, real footage, Docker Desktop and Claude mode are outside this workflow.
+The [Docker runtime workflow](https://github.com/zimiDev/vidrok/actions/workflows/docker-runtime.yml) checks the default Linux build, loopback editor, isolation probes, read-only renderer and synthetic silent rendering. Check the latest run before relying on it. Optional Whisper, real footage, Docker Desktop and Claude mode are outside this workflow.
 ```bash
 docker compose --profile editor up --build -d editor
 curl -fsS http://127.0.0.1:8765/api/health                 # must succeed

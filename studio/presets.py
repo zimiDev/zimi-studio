@@ -255,9 +255,9 @@ def describe():
     """JSON-serializable summary for the UI and MCP."""
     return {
         'effects': [{'id': i, 'label': l, 'description': d} for i, l, d in _EFFECTS],
-        'transitions': [{'id': i, 'label': i.replace('zimi-', 'ZIMI ').replace('-', ' '),
+        'transitions': [{'id': i, 'label': i.replace('zimi-', 'VIDROK ').replace('-', ' '),
                          'description': 'Hard cut.' if i == 'cut' else
-                         ('Original ZIMI transition.' if i in CUSTOM_TRANSITIONS else 'FFmpeg xfade transition.')}
+                         ('Original VIDROK transition.' if i in CUSTOM_TRANSITIONS else 'FFmpeg xfade transition.')}
                         for i in TRANSITION_IDS],
         'text_presets': [{'id': k, 'label': v['label'],
                           'description': f"{v['anim']} animation" + (f", {v['box']} box" if v['box'] else '')}

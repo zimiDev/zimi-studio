@@ -24,7 +24,7 @@ def export_package(plan,job,out,inp):
     # Cut-only XML interchange; effects/titles remain in rendered video/plan.
     root=ET.Element('xmeml',version='5');seq=ET.SubElement(root,'sequence',id='sequence-1')
     def add(el,key,val):return ET.SubElement(el,key).__setattr__('text',str(val))
-    add(seq,'name','ZIMI Studio cuts');add(seq,'duration',round(t*30));rate=ET.SubElement(seq,'rate');add(rate,'timebase',30);add(rate,'ntsc','FALSE')
+    add(seq,'name','VIDROK cuts');add(seq,'duration',round(t*30));rate=ET.SubElement(seq,'rate');add(rate,'timebase',30);add(rate,'ntsc','FALSE')
     media=ET.SubElement(seq,'media');video=ET.SubElement(media,'video');track=ET.SubElement(video,'track')
     offset=0
     for i,c in enumerate(plan['clips']):
@@ -62,7 +62,7 @@ def export_timeline_package(tl,job,out,inp):
     root=ET.Element('xmeml',version='5');seq=ET.SubElement(root,'sequence',id='sequence-1')
     def add(el,key,val):ET.SubElement(el,key).text=str(val)
     def rate(el):r=ET.SubElement(el,'rate');add(r,'timebase',30);add(r,'ntsc','FALSE')
-    add(seq,'name','ZIMI Studio cuts');add(seq,'duration',round((layout[-1][1] if layout else 0)*30));rate(seq)
+    add(seq,'name','VIDROK cuts');add(seq,'duration',round((layout[-1][1] if layout else 0)*30));rate(seq)
     media=ET.SubElement(seq,'media');video=ET.SubElement(media,'video');track=ET.SubElement(video,'track')
     offset=0;ids={}
     for i,c in enumerate(items):
