@@ -48,7 +48,7 @@ def _check(cancel_event):
         raise Cancelled('Render cancelled')
 
 
-def _ffmpeg(args, cwd=None, cancel_event=None, progress=None, seconds=None, level='error'):
+def _ffmpeg(args, cwd=None, cancel_event=None, progress=None, seconds=None, level='error', env=None):
     """Run ffmpeg, kill it on cancel, report progress (0..1).  Returns stderr text."""
     _check(cancel_event)
     cmd = ['ffmpeg', '-hide_banner', '-nostdin', '-loglevel', level, '-nostats', '-y']
@@ -57,7 +57,7 @@ def _ffmpeg(args, cwd=None, cancel_event=None, progress=None, seconds=None, leve
     cmd += [str(a) for a in args]
     done = threading.Event()
     with tempfile.TemporaryFile() as err:
-        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE if progress else subprocess.DEVNULL, stderr=err)
+        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE if progress else subprocess.DEVNULL, stderr=err, env=env)
 
         def watch():
             while not done.is_set():
@@ -245,7 +245,17 @@ def _segment_key(ctx, item, frames):
         } | {k: item[k] for k in ('smooth', 'stabilize', 'freeze') if item.get(k)},
         'source': [str(src), st.st_size, st.st_mtime_ns], 'size': [ctx.w, ctx.h], 'frames': frames,
         'style': ctx.style, 'accent': ctx.accent, 'quality': ctx.quality, 'encoder': ctx.encoder}
+    if item.get('stabilize'):
+        # Do not reuse unstable motion estimates cached by the old parallel detector.
+        data['stabilizer_version'] = 2
     return hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def _stabilization_env():
+    # Older libvidstab appends measurements in OpenMP scheduling order
+    # (upstream georgmartius/vid.stab#111/#148). Serialize its motion detection
+    # without changing the parent environment or FFmpeg encoder thread count.
+    return {**os.environ, 'OMP_NUM_THREADS': '1', 'OMP_THREAD_LIMIT': '1'}
 
 
 def _stabilizer(ctx, src, item, length, work):
@@ -254,7 +264,7 @@ def _stabilizer(ctx, src, item, length, work):
     try:
         _ffmpeg(['-ss', item['in'], '-t', round(length, 4), '-i', src, '-an', '-vf',
                  f'vidstabdetect=shakiness={round(4 + 6 * strength)}:accuracy=12:result=shake.trf', '-f', 'null', '-'],
-                cwd=work, cancel_event=ctx.cancel)
+                cwd=work, cancel_event=ctx.cancel, env=_stabilization_env())
         return (f'vidstabtransform=input=shake.trf:smoothing={round(6 + 34 * strength)}:optzoom=1:interpol=bicubic,'
                 'unsharp=5:5:0.4:3:3:0')
     except RuntimeError as ex:
@@ -318,13 +328,17 @@ def _render_segment(ctx, item, frames, out, threads):
     tmp = out.with_name(f'.{out.stem}.{os.getpid()}.{threading.get_ident()}.mp4')
     try:
         with tempfile.TemporaryDirectory(dir=ctx.dir, prefix='work-') as work:
+            stabilize_env = None
             if item.get('stabilize') and not freeze:
-                video = video.replace('[0:v]', f'[0:v]{_stabilizer(ctx, src, item, length, work)},', 1)
+                stabilizer = _stabilizer(ctx, src, item, length, work)
+                video = video.replace('[0:v]', f'[0:v]{stabilizer},', 1)
+                if stabilizer.startswith('vidstabtransform='):
+                    stabilize_env = _stabilization_env()
             _ffmpeg([*args, *_graph(work, 'seg.txt', [video, a[0] + ',' + ','.join(a[1:])]),
                      '-map', '[v]', '-map', '[a]', '-frames:v', frames, '-r', FPS,
                      *encoders.video_args(ctx.encoder, 'segment-preview' if ctx.quality == 'preview' else 'segment'),
                      '-threads', threads, '-c:a', 'aac', '-b:a', '224k', '-ar', '48000', '-ac', '2',
-                     '-movflags', '+faststart', tmp], cwd=work, cancel_event=ctx.cancel)
+                     '-movflags', '+faststart', tmp], cwd=work, cancel_event=ctx.cancel, env=stabilize_env)
         os.replace(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)

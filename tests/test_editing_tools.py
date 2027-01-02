@@ -4,11 +4,13 @@ Every test measures the rendered picture or sound; none only checks that a field
 """
 import json
 import math
+import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from studio import engine as e
@@ -126,6 +128,27 @@ class EditingToolsTest(unittest.TestCase):
         self.assertLess(shake(self.render()), before * 0.5)
         tl, _ = self.op('set_stabilize', id=clip, strength=0)
         self.assertNotIn('stabilize', tl['tracks']['video'][0])
+
+    def test_stabilization_motion_detection_is_reproducible(self):
+        filters = subprocess.run(['ffmpeg', '-hide_banner', '-filters'], capture_output=True, text=True)
+        if 'vidstabdetect' not in filters.stdout or 'vidstabtransform' not in filters.stdout:
+            self.skipTest('FFmpeg libvidstab filters unavailable; fallback exercised by shake test')
+        ctx = SimpleNamespace(cancel=None)
+        source = self.dirs['input'] / 'shaky.mp4'
+        motion_files = []
+        # Simulate a host configured for parallel OpenMP work. The renderer
+        # must isolate libvidstab without changing the process environment.
+        with patch.dict(os.environ, {'OMP_NUM_THREADS': '4', 'OMP_THREAD_LIMIT': '4'}):
+            for _ in range(3):
+                with tempfile.TemporaryDirectory() as work:
+                    filter_expr = render._stabilizer(ctx, source, {'in': 0, 'stabilize': 0.8}, 3, work)
+                    self.assertTrue(filter_expr.startswith('vidstabtransform='))
+                    motion_files.append((Path(work) / 'shake.trf').read_bytes())
+            self.assertEqual(os.environ['OMP_NUM_THREADS'], '4')
+            self.assertEqual(os.environ['OMP_THREAD_LIMIT'], '4')
+        self.assertGreater(len(motion_files[0]), 100)
+        self.assertEqual(motion_files[0], motion_files[1])
+        self.assertEqual(motion_files[0], motion_files[2])
 
     def test_chroma_key_shows_background_and_keeps_subject(self):
         self.add('blue.mp4', 0, 3)
